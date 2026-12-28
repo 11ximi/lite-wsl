@@ -57,6 +57,8 @@ type distroResourceHistory struct {
 	CPU           []float32 // 0..100
 	Mem           []float32 // 0..100
 	Net           []float32 // total bytes/s (rx+tx)
+	NetRx         []float32 // downlink bytes/s
+	NetTx         []float32 // uplink bytes/s
 	PrevCoreTicks []uint64
 	PrevProcTicks map[int]uint64
 }
@@ -91,7 +93,7 @@ func (a *App) recordResourceHistory() {
 			h.PrevCoreTicks = nil
 			h.PrevProcTicks = nil
 			h.Last = resourceSample{}
-			h.CPU, h.Mem, h.Net = nil, nil, nil
+			h.CPU, h.Mem, h.Net, h.NetRx, h.NetTx = nil, nil, nil, nil, nil
 		}
 	}
 	// 已删除/注销的发行版不再保留历史窗口，避免长时间运行积累已不存在的条目。
@@ -165,6 +167,8 @@ func (a *App) recordResourceHistory() {
 				sample.NetTxBps = float64(r.NetTxBytes-h.Prev.NetTxBytes) / dt
 				sample.HasNetRate = true
 				h.Net = appendSample(h.Net, float32(sample.NetRxBps+sample.NetTxBps))
+				h.NetRx = appendSample(h.NetRx, float32(sample.NetRxBps))
+				h.NetTx = appendSample(h.NetTx, float32(sample.NetTxBps))
 			}
 		}
 
@@ -265,6 +269,21 @@ func formatBytesIEC(b uint64) string {
 	}
 }
 
+func formatDiskSize(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return s
+	}
+	unit := map[byte]string{'K': "KiB", 'M': "MiB", 'G': "GiB", 'T': "TiB", 'P': "PiB"}
+	last := s[len(s)-1]
+	if name := unit[last]; name != "" && len(s) > 1 {
+		if _, err := strconv.ParseFloat(s[:len(s)-1], 64); err == nil {
+			return s[:len(s)-1] + " " + name
+		}
+	}
+	return s
+}
+
 func formatRate(bps float64) string {
 	if bps < 0 || math.IsNaN(bps) || math.IsInf(bps, 0) {
 		return "0 B/s"
@@ -292,11 +311,21 @@ func sparklineChart(key string, points []float32, maxVal float32, stroke s.Color
 	sparklineChartOf(key, nil, func() []float32 { return pts }, maxVal, stroke, emptyLabel, height...)
 }
 
+type sparklineSeries struct {
+	points func() []float32
+	stroke s.Color
+	fill   bool
+}
+
 // sparklineChartOf 在保持画布元素常驻挂载的前提下响应 rev 重绘曲线，避免每次轮询销毁重建节点。
-// 曲线直接画在卡片表面（不再套内嵌边框），用平滑贝塞尔折线、渐变面积与末端光晕表达趋势。
+// 曲线直接画在卡片表面，用平滑贝塞尔折线、渐变面积与末端光晕表达趋势。
 func sparklineChartOf(key string, rev *ui.Signal[uint64], points func() []float32, maxVal float32, stroke s.Color, emptyLabel string, height ...float32) {
+	sparklineSeriesChartOf(key, rev, []sparklineSeries{{points: points, stroke: stroke, fill: true}}, maxVal, emptyLabel, height...)
+}
+
+func sparklineSeriesChartOf(key string, rev *ui.Signal[uint64], series []sparklineSeries, maxVal float32, emptyLabel string, height ...float32) {
 	d := design()
-	chartH := float32(76)
+	chartH := float32(54)
 	if len(height) > 0 && height[0] > 0 {
 		chartH = height[0]
 	}
@@ -307,29 +336,55 @@ func sparklineChartOf(key string, rev *ui.Signal[uint64], points func() []float3
 			box.Repaint()
 		})
 	}
+	readSeries := func() [][]float32 {
+		data := make([][]float32, len(series))
+		for i := range series {
+			if series[i].points != nil {
+				data[i] = series[i].points()
+			}
+		}
+		return data
+	}
+	hasData := func() bool {
+		for _, pts := range readSeries() {
+			if len(pts) > 0 {
+				return true
+			}
+		}
+		return false
+	}
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		if r.W <= 12 || r.H <= 8 {
 			return
 		}
 		padX := float32(6)
-		padY := float32(8)
+		padY := float32(6)
 		w := r.W - padX*2
 		h := r.H - padY*2
 		x0 := r.X + padX
 		y0 := r.Y + padY
 		baseY := y0 + h
 
-		pts := points()
-		if len(pts) == 0 {
+		data := readSeries()
+		anyData := false
+		for _, pts := range data {
+			if len(pts) > 0 {
+				anyData = true
+				break
+			}
+		}
+		if !anyData {
 			return
 		}
 		// 只保留一条极淡的底基线作读数参考，不在卡片中间画网格。
 		p.Line(r.X, baseY, r.X+r.W, baseY, 1, glassLine(d, d.Line1))
 		ceiling := maxVal
 		if ceiling <= 0 {
-			for _, v := range pts {
-				if v > ceiling {
-					ceiling = v
+			for _, pts := range data {
+				for _, v := range pts {
+					if v > ceiling {
+						ceiling = v
+					}
 				}
 			}
 			if ceiling < 1024 {
@@ -348,53 +403,61 @@ func sparklineChartOf(key string, rev *ui.Signal[uint64], points func() []float3
 			return baseY - h*ratio
 		}
 
-		n := len(pts)
-		var linePath, areaPath ui.Path
-		linePath.Cap(ui.RoundCap).Join(ui.RoundJoin)
-		areaPath.Cap(ui.RoundCap).Join(ui.RoundJoin)
-		if n == 1 {
-			cy := yFor(pts[0])
-			linePath.MoveTo(x0, cy).LineTo(x0+w, cy)
-			areaPath.MoveTo(x0, baseY).LineTo(x0, cy).LineTo(x0+w, cy).LineTo(x0+w, baseY).Close()
-		} else {
-			step := w / float32(max(resourceHistoryLimit-1, n-1))
-			startX := x0 + w - step*float32(n-1)
-			prevX, prevY := float32(0), float32(0)
-			for i, v := range pts {
-				px := startX + step*float32(i)
-				py := yFor(v)
-				if i == 0 {
-					prevX, prevY = px, py
-					linePath.MoveTo(px, py)
-					areaPath.MoveTo(px, baseY).LineTo(px, py)
-					continue
-				}
-				// 水平切线的三次贝塞尔平滑连接相邻采样点，不产生越界过冲。
-				dx := (px - prevX) / 2
-				linePath.CubeTo(prevX+dx, prevY, px-dx, py, px, py)
-				areaPath.CubeTo(prevX+dx, prevY, px-dx, py, px, py)
-				prevX, prevY = px, py
+		for si, pts := range data {
+			if len(pts) == 0 {
+				continue
 			}
-			areaPath.LineTo(prevX, baseY).Close()
+			stroke := series[si].stroke
+			n := len(pts)
+			var linePath, areaPath ui.Path
+			linePath.Cap(ui.RoundCap).Join(ui.RoundJoin)
+			areaPath.Cap(ui.RoundCap).Join(ui.RoundJoin)
+			if n == 1 {
+				cy := yFor(pts[0])
+				linePath.MoveTo(x0, cy).LineTo(x0+w, cy)
+				areaPath.MoveTo(x0, baseY).LineTo(x0, cy).LineTo(x0+w, cy).LineTo(x0+w, baseY).Close()
+			} else {
+				step := w / float32(max(resourceHistoryLimit-1, n-1))
+				startX := x0 + w - step*float32(n-1)
+				prevX, prevY := float32(0), float32(0)
+				for i, v := range pts {
+					px := startX + step*float32(i)
+					py := yFor(v)
+					if i == 0 {
+						prevX, prevY = px, py
+						linePath.MoveTo(px, py)
+						areaPath.MoveTo(px, baseY).LineTo(px, py)
+						continue
+					}
+					// 水平切线的三次贝塞尔平滑连接相邻采样点，不产生越界过冲。
+					dx := (px - prevX) / 2
+					linePath.CubeTo(prevX+dx, prevY, px-dx, py, px, py)
+					areaPath.CubeTo(prevX+dx, prevY, px-dx, py, px, py)
+					prevX, prevY = px, py
+				}
+				areaPath.LineTo(prevX, baseY).Close()
+			}
+			if series[si].fill {
+				topAlpha := float32(0.18)
+				if !d.Dark {
+					topAlpha = 0.12
+				}
+				p.FillPathGradient(&areaPath, ui.LinearGradient{
+					Angle: 180,
+					From:  colorWithAlpha(stroke, topAlpha),
+					To:    colorWithAlpha(stroke, 0.01),
+				})
+			}
+			p.StrokePath(&linePath, 2, stroke)
+			// 末端光晕 + 实心圆点，明确“当前值”位置。
+			lastY := yFor(pts[n-1])
+			lastX := x0 + w
+			var halo, dot ui.Path
+			halo.Circle(lastX, lastY, 5.5)
+			p.FillPath(&halo, colorWithAlpha(stroke, 0.18))
+			dot.Circle(lastX, lastY, 2.6)
+			p.FillPath(&dot, stroke)
 		}
-		topAlpha := float32(0.18)
-		if !d.Dark {
-			topAlpha = 0.12
-		}
-		p.FillPathGradient(&areaPath, ui.LinearGradient{
-			Angle: 180,
-			From:  colorWithAlpha(stroke, topAlpha),
-			To:    colorWithAlpha(stroke, 0.01),
-		})
-		p.StrokePath(&linePath, 2, stroke)
-		// 末端光晕 + 实心圆点，明确“当前值”位置。
-		lastY := yFor(pts[n-1])
-		lastX := x0 + w
-		var halo, dot ui.Path
-		halo.Circle(lastX, lastY, 5.5)
-		p.FillPath(&halo, colorWithAlpha(stroke, 0.18))
-		dot.Circle(lastX, lastY, 2.6)
-		p.FillPath(&dot, stroke)
 	})
 	if emptyLabel != "" {
 		box.Style(s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -402,7 +465,7 @@ func sparklineChartOf(key string, rev *ui.Signal[uint64], points func() []float3
 				if rev != nil {
 					rev.Get()
 				}
-				return len(points()) == 0
+				return !hasData()
 			}, func() {
 				ui.Text(emptyLabel).Style(s.FontSize(captionSize), s.TextColor(d.Text4), s.SingleLine(true))
 			}, nil)
@@ -457,18 +520,30 @@ func seriesAveragePeak(series []float32) (avg, peak float32) {
 
 // monitorCard 统一四张资源卡片的结构：图标标题、主数值（按文案长度选择字号）、
 // 说明行与底部可视化区；主数值用等宽数字字体保持轮询时宽度稳定。
-func monitorCard(key, iconName, title, tooltip string, valueSize float32, primaryVal, subVal func() string, badgeText string, accent s.Color, muted bool, onClick func(), chart func()) {
+func monitorCard(key, iconName, title, tooltip string, valueSize float32, primaryVal, subVal func() string, badgeText string, accent func() s.Color, muted bool, onClick func(), chart func()) {
 	d := design()
 	var card ui.Element
-	titleColor, valueColor, subColor, iconColor := d.Text, d.Text, d.Text3, accent
-	iconBg := mix(d.Surface, accent, 0.14)
+	titleColor, valueColor, subColor := d.Text, d.Text, d.Text3
+	if muted {
+		titleColor, valueColor, subColor = d.Text2, d.Text3, d.Text4
+	}
+	iconColor := func() s.Color {
+		if muted {
+			return d.Text4
+		}
+		return accent()
+	}
+	iconBg := func() s.Color {
+		if muted {
+			return d.Line1
+		}
+		return mix(d.Surface, accent(), 0.14)
+	}
 	bg := cardGlassBg(d)
 	if muted {
-		titleColor, valueColor, subColor, iconColor = d.Text2, d.Text3, d.Text4, d.Text4
-		iconBg = d.Line1
 		bg = tintedSurface(d, d.SubtleFill, 0.26, 0.42)
 	}
-	base := []s.Attr{s.Direction(s.Vertical), s.Width(s.Fill), s.Padding(16), s.Gap(10)}
+	base := []s.Attr{s.Direction(s.Vertical), s.Width(s.Fill), s.Padding(14), s.Gap(8)}
 	if onClick != nil {
 		base = append(base, s.Align(s.Stretch))
 		card = ui.ButtonBase().Key(key).Label(title).Tooltip(tooltip).Style(base...)
@@ -484,7 +559,7 @@ func monitorCard(key, iconName, title, tooltip string, valueSize float32, primar
 	}
 	card.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Box().Style(s.Width(26), s.Height(26), s.Radius(controlRadius), s.Background(iconBg), s.BorderWidth(1), s.BorderColor(colorWithAlpha(iconColor, 0.16)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Box().Style(s.Width(26), s.Height(26), s.Radius(controlRadius), s.Background(iconBg), s.BorderWidth(1), s.BorderColor(func() s.Color { return colorWithAlpha(iconColor(), 0.16) }), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Icon(iconSVG(iconName)).Style(s.FontSize(iconSm), s.TextColor(iconColor))
 			})
 			ui.Text(title).Style(s.FontSize(bodySize), s.FontWeight(600), s.TextColor(titleColor), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
@@ -505,7 +580,7 @@ func monitorCard(key, iconName, title, tooltip string, valueSize float32, primar
 
 // diskMeterOf 是磁盘卡片底部的 8 DIP 容量条：比例由弹簧平滑追到真实值，
 // 轨道保留极淡的玻璃底与发丝线，与另三张卡片的曲线区域保持同一视觉分量。
-func diskMeterOf(key string, ratio func() float32, barColor s.Color) {
+func diskMeterOf(key string, ratio func() float32, barColor func() s.Color) {
 	d := design()
 	normalized := func() float32 {
 		r := ratio()
@@ -599,7 +674,7 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 	}
 
 	// 1. CPU
-	out.cpuSub = samplingText
+	out.cpuSub = ""
 	if hist != nil && hist.Last.HasCPU {
 		out.cpuVal = fmt.Sprintf("%.1f%%", hist.Last.CPUPct)
 		out.cpuPts = hist.CPU
@@ -613,15 +688,24 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 	}
 
 	// 2. 内存
-	memSub := samplingText
+	memSub := ""
+	vmMemSub := func() string {
+		if memMetric.Value == "" || memMetric.Value == "—" {
+			return ""
+		}
+		text := fmt.Sprintf(a.t("VM total used %s"), memMetric.Value)
+		if memMetric.Percent != "" {
+			text += " (" + memMetric.Percent + ")"
+		}
+		return text
+	}
 	memIsolated := true
 	if hist != nil && hist.Last.HasMem {
 		out.memPts = hist.Mem
 		if hist.Last.MemIsolated {
 			out.memVal = formatBytesIEC(hist.Last.MemUsedBytes)
-			if memMetric.Value != "" && memMetric.Value != "—" {
-				memSub = fmt.Sprintf(a.t("VM total used %s"), memMetric.Value)
-			} else if hist.Last.MemTotalBytes > 0 {
+			memSub = vmMemSub()
+			if memSub == "" && hist.Last.MemTotalBytes > 0 {
 				memSub = "/ " + formatBytesIEC(hist.Last.MemTotalBytes)
 			}
 		} else {
@@ -632,7 +716,7 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 	} else if hasRaw && memMetric.Value != "" && memMetric.Value != "—" {
 		if raw.DistroRSSBytes > 0 {
 			out.memVal = formatBytesIEC(raw.DistroRSSBytes)
-			memSub = fmt.Sprintf(a.t("VM total used %s"), memMetric.Value)
+			memSub = vmMemSub()
 		} else {
 			memIsolated = false
 			out.memVal = compactCardMetric(memMetric.Value)
@@ -640,7 +724,7 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 		}
 	}
 	out.memLine = memSub
-	if memIsolated && memSub != samplingText {
+	if memIsolated && memSub != "" {
 		out.memLine = a.t("Process RSS") + " · " + memSub
 	}
 
@@ -650,7 +734,11 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 	if diskMetric.Value != "" && diskMetric.Value != "—" {
 		if diskMetric.Percent != "" {
 			out.diskVal = diskMetric.Percent
-			out.diskSub = diskMetric.Value + " · " + rootLine
+			if parts := strings.SplitN(diskMetric.Value, " / ", 2); len(parts) == 2 {
+				out.diskSub = formatDiskSize(parts[0]) + " / " + formatDiskSize(parts[1]) + " · " + rootLine
+			} else {
+				out.diskSub = diskMetric.Value + " · " + rootLine
+			}
 		} else {
 			out.diskVal = diskMetric.Value
 		}
@@ -659,7 +747,7 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 	out.diskHasBar = diskMetric.HasBar
 
 	// 4. 网络
-	out.netSub = samplingText
+	out.netSub = ""
 	if hist != nil && hist.Last.HasNetRate {
 		out.netVal = fmt.Sprintf(a.t("Down %s · Up %s"), formatRate(hist.Last.NetRxBps), formatRate(hist.Last.NetTxBps))
 		out.netSub = fmt.Sprintf(a.t("Total down %s · up %s"), formatBytesIEC(hist.Last.NetRxBytes), formatBytesIEC(hist.Last.NetTxBytes))
@@ -668,6 +756,16 @@ func (a *App) computeMonitorSnapshot(x wsl.Distro, running bool, samplingText, s
 		out.netSub = fmt.Sprintf(a.t("Total down %s · up %s"), formatBytesIEC(raw.NetRxBytes), formatBytesIEC(raw.NetTxBytes))
 	}
 	return out
+}
+
+func diskUsageColor(d designTokens, ratio float32) s.Color {
+	if ratio > 0.85 {
+		return d.Danger
+	}
+	if ratio > 0.70 {
+		return d.Warning
+	}
+	return d.Accent
 }
 
 // viewResourceMonitor 以 4 张独立图表卡片呈现 CPU、内存、磁盘与网络；CPU/内存可点击打开进程详情。
@@ -681,21 +779,17 @@ func (a *App) viewResourceMonitor(x wsl.Distro) {
 
 	samplingText := a.t("Sampling…")
 	stoppedText := a.t("Distribution not running")
-	emptyText := samplingText
-	if !running {
-		emptyText = a.t("System not running")
+	emptyText := ""
+	if running {
+		emptyText = samplingText
 	}
 
 	snap := func() monitorSnapshotView {
 		rev.Get()
 		return a.computeMonitorSnapshot(x, running, samplingText, stoppedText)
 	}
-	initial := a.computeMonitorSnapshot(x, running, samplingText, stoppedText)
-	diskColor := d.Accent
-	if initial.diskRatio > 0.85 {
-		diskColor = d.Danger
-	} else if initial.diskRatio > 0.70 {
-		diskColor = d.Warning
+	diskColor := func() s.Color {
+		return diskUsageColor(d, snap().diskRatio)
 	}
 
 	headerBadge := ""
@@ -716,10 +810,10 @@ func (a *App) viewResourceMonitor(x wsl.Distro) {
 		if !running {
 			cpuTip, memTip = a.t("The distribution is stopped. Start it to inspect processes and resource details."), a.t("The distribution is stopped. Start it to inspect processes and resource details.")
 		}
-		monitorCard("mon-card-cpu", "memory", a.t("CPU usage"), cpuTip, 26,
+		monitorCard("mon-card-cpu", "load", a.t("CPU usage"), cpuTip, 26,
 			func() string { return snap().cpuVal },
 			func() string { return snap().cpuSub },
-			headerBadge, d.Accent, !running, func() {
+			headerBadge, func() s.Color { return d.Accent }, !running, func() {
 				a.ResourceModal = "cpu"
 				a.invalidate()
 			}, func() {
@@ -733,10 +827,10 @@ func (a *App) viewResourceMonitor(x wsl.Distro) {
 					return nil
 				}, 100, d.Accent, emptyText)
 			})
-		monitorCard("mon-card-mem", "load", a.t("Memory"), memTip, 26,
+		monitorCard("mon-card-mem", "memory", a.t("Memory"), memTip, 26,
 			func() string { return snap().memVal },
 			func() string { return snap().memLine },
-			headerBadge, d.Success, !running, func() {
+			headerBadge, func() s.Color { return d.Success }, !running, func() {
 				a.ResourceModal = "memory"
 				a.invalidate()
 			}, func() {
@@ -754,36 +848,58 @@ func (a *App) viewResourceMonitor(x wsl.Distro) {
 			func() string { return snap().diskVal },
 			func() string { return snap().diskSub },
 			headerBadge, diskColor, !running, nil, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Height(76), s.Gap(10), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(54), s.Justify(s.Center)).Children(func() {
 					ui.Show(func() bool { return running && snap().diskHasBar }, func() {
-						ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-							diskMeterOf("chart-disk-bar", func() float32 { return snap().diskRatio }, diskColor)
-							ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
-								for _, label := range []string{"0", "25%", "50%", "75%", "100%"} {
-									ui.Text(label).Style(s.Font(monoFont), s.FontSize(10), s.TextColor(d.Text4), s.SingleLine(true))
-								}
-							})
-						})
+						diskMeterOf("chart-disk-bar", func() float32 { return snap().diskRatio }, diskColor)
 					}, func() {
+						if emptyText == "" {
+							return
+						}
 						ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
 							ui.Text(emptyText).Style(s.FontSize(captionSize), s.TextColor(d.Text4), s.SingleLine(true))
 						})
 					})
 				})
 			})
-		monitorCard("mon-card-net", "network", a.t("Network"), a.t("Current downlink and uplink rates and totals."), 19,
+		monitorCard("mon-card-net", "network", a.t("Network"), a.t("Current downlink and uplink rates and totals."), 22,
 			func() string { return snap().netVal },
 			func() string { return snap().netSub },
-			headerBadge, d.Warning, !running, nil, func() {
-				sparklineChartOf("chart-net", rev, func() []float32 {
-					if !running || a.ResourceHistory == nil {
-						return nil
-					}
-					if h := a.ResourceHistory[x.Name]; h != nil {
-						return h.Net
-					}
-					return nil
-				}, 0, d.Warning, emptyText)
+			headerBadge, func() s.Color { return d.Warning }, !running, nil, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
+						legend := func(color s.Color, label string) {
+							ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+								ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(color))
+								ui.Text(label).Style(s.FontSize(10), s.TextColor(d.Text4), s.SingleLine(true))
+							})
+						}
+						legend(d.Accent, a.t("Down"))
+						legend(d.Warning, a.t("Up"))
+					})
+					sparklineSeriesChartOf("chart-net", rev, []sparklineSeries{
+						{points: func() []float32 {
+							if !running || a.ResourceHistory == nil {
+								return nil
+							}
+							if h := a.ResourceHistory[x.Name]; h != nil {
+								if len(h.NetRx) > 0 {
+									return h.NetRx
+								}
+								return h.Net
+							}
+							return nil
+						}, stroke: d.Accent, fill: true},
+						{points: func() []float32 {
+							if !running || a.ResourceHistory == nil {
+								return nil
+							}
+							if h := a.ResourceHistory[x.Name]; h != nil {
+								return h.NetTx
+							}
+							return nil
+						}, stroke: d.Warning, fill: false},
+					}, 0, emptyText, 36)
+				})
 			})
 	})
 }

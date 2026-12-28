@@ -186,7 +186,7 @@ func (a *App) viewConfigTabs(x wsl.Distro) {
 func (a *App) emptyState(search bool) {
 	d := design()
 	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(28)).Children(func() {
-		title, body := a.t("Start a new workspace"), a.t("Install a distribution or import an existing tar archive.")
+		title, body := a.t("Start a new workspace"), a.t("Install a distribution or import an existing archive (.tar, .tar.gz, .tar.xz).")
 		if search {
 			title, body = a.t("No matching distributions"), a.t("Try another name or clear the status filter.")
 		}
@@ -199,7 +199,10 @@ func (a *App) emptyState(search bool) {
 		if search {
 			actionButton(a.t("Clear filters"), "refresh", secondary).OnClick(func() { a.Query = ""; a.FilterIdx = 0; a.invalidate() })
 		} else {
-			actionButton(a.t("Install distribution"), "plus", primary).OnClick(func() { a.Page = "install"; a.invalidate() })
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				actionButton(a.t("Install distribution"), "plus", primary).OnClick(func() { a.Page = "install"; a.invalidate() })
+				actionButton(a.t("Import archive"), "backup", secondary).OnClick(func() { a.Page = "backup"; a.BackupTab = 0; a.invalidate() })
+			})
 		}
 	})
 }

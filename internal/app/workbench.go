@@ -358,19 +358,10 @@ func (a *App) viewDistroDirectory(narrow bool) {
 
 		ui.Show(func() bool {
 			rev.Get()
-			return len(a.directoryRows()) == 0
+			return len(a.Distros) > 0 && len(a.directoryRows()) == 0
 		}, func() {
 			ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(12), s.Gap(8)).Children(func() {
-				ui.Text(func() string {
-					rev.Get()
-					if a.Loading {
-						return a.t("Loading…")
-					}
-					if len(a.Distros) == 0 {
-						return a.t("Start a new workspace")
-					}
-					return a.t("No matching distributions")
-				}).Style(s.FontSize(metaSize), s.TextColor(d.Text3))
+				ui.Text(a.t("No matching distributions")).Style(s.FontSize(metaSize), s.TextColor(d.Text3))
 				actionButton(a.t("Clear filters"), "refresh", ghost).OnClick(func() { a.Query = ""; a.FilterIdx = 0; a.invalidate() })
 			})
 		}, nil)

@@ -355,13 +355,29 @@ func main() {
 				path := ""
 				var err error
 				if kind == "save-tar" || kind == "save-json" {
-					ext := "tar"
+					opts := mygo.SaveDialogOptions{Parent: win}
 					if kind == "save-json" {
-						ext = "json"
+						opts.DefaultPath = "backup.json"
+						opts.Filters = []mygo.FileFilter{{Name: "json", Extensions: []string{"json"}}}
+					} else {
+						prefix := a.Selected
+						if prefix == "" {
+							prefix = "backup"
+						}
+						opts.DefaultPath = fmt.Sprintf("%s-%s.tar.gz", prefix, time.Now().Format("20060102-150405"))
+						opts.Filters = []mygo.FileFilter{
+							{Name: "tar.gz archive", Extensions: []string{"tar.gz"}},
+							{Name: "tar.xz archive", Extensions: []string{"tar.xz"}},
+							{Name: "tar archive", Extensions: []string{"tar"}},
+						}
 					}
-					path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: win, DefaultPath: "backup." + ext, Filters: []mygo.FileFilter{{Name: ext, Extensions: []string{ext}}}})
+					path, err = mygo.Dialog.Save(opts)
 				} else {
-					paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: win, Directory: kind == "new-directory" || kind == "directory"})
+					opts := mygo.OpenDialogOptions{Parent: win, Directory: kind == "new-directory" || kind == "directory"}
+					if kind == "open-tar" {
+						opts.Filters = []mygo.FileFilter{{Name: "tar archives", Extensions: []string{"tar", "tar.gz", "tar.xz", "tgz", "txz"}}}
+					}
+					paths, e := mygo.Dialog.Open(opts)
 					err = e
 					if len(paths) > 0 {
 						path = paths[0]
