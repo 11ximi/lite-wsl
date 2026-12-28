@@ -4,7 +4,7 @@
 
 ### 自动更新旧安装兼容补救（未发布）
 
-- 固定到上游 lite-kit `23425d7`（`v0.5.2-0.20261228024302-23425d713d8a`），在 MyGo 更新检查、安装前与安装后调用共享 `RepairInstallation`。只迁移注册表安装目录与本进程路径匹配的安装；从旧清单排除安装器自建项，并从本应用程序恢复已缺失的卸载器，保留便携版、其他目录、已有卸载器和用户文件。异常清单会中止更新，保留原文；无清单旧安装不生成猜测的受管清单。
+- 采用上游 lite-kit `v0.5.2`（原修复提交 `23425d7`），在 MyGo 更新检查、安装前与安装后调用共享 `RepairInstallation`。只迁移注册表安装目录与本进程路径匹配的安装；从旧清单排除安装器自建项，并从本应用程序恢复已缺失的卸载器，保留便携版、其他目录、已有卸载器和用户文件。异常清单会中止更新，保留原文；无清单旧安装不生成猜测的受管清单。
 - Linux/WSL：`go mod verify`、`gofmt -l .`、`go vet ./...` 与 `CGO_ENABLED=0 go test -count=1 ./...` 均通过；Windows amd64/arm64 以 `CGO_ENABLED=0`、`-tags mygo_nowebview -ldflags '-H=windowsgui'` 交叉编译通过。
 - 上游实际更新互操作测试：隔离临时安装进程中运行 MyGo beta.15 的 `Updater.Check` / 签名 `Update.Install`，验证更新前迁移可保留卸载器、旧更新器删掉卸载器后新进程可恢复，以及篡改包仍会被验签拒绝。Windows/Linux CI 均通过，见 [lite-kit #5](https://github.com/11ximi/lite-kit/pull/5) 与 [CI](https://github.com/11ximi/lite-kit/actions/runs/52211697941)。注册信息由测试替身提供，没有修改真实应用注册表或 WSL 发行版。
 - 未验证：用户实际安装的完整自动重启、系统托盘健康确认与故障机器的首次启动异常；上游互操作测试不替代这些验收。
