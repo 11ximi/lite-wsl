@@ -504,14 +504,7 @@ func settingGroupLabel(label string) {
 }
 
 func settingRow(title, description string, control func()) {
-	d := design()
-	ui.Row().Style(s.Width(s.Fill), s.Padding(11, 14), s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(bodySize), s.FontWeight(500))
-			if description != "" {
-				ui.Text(description).Style(s.FontSize(metaSize), s.TextColor(d.Text3), s.LineHeight(1.35))
-			}
-		})
+	litecomponents.SettingRow(design(), title, description, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(control)
 	})
 }

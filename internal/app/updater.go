@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"net/url"
 	"strings"
 	"sync"
 
 	kitupdater "github.com/11ximi/lite-kit/updater"
+	"github.com/11ximi/lite-ui/appkit"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
@@ -30,93 +30,23 @@ const (
 	updateInstallTimeout = kitupdater.DefaultInstallTimeout
 )
 
-// updateCandidate 是官方 MyGo 更新器返回的已签名新版本句柄。
-type updateCandidate struct {
-	Version, Notes, PageURL string
-	Install                 func(context.Context, func(downloaded, total int64)) error
-}
+const releaseURLBase = "https://github.com/11ximi/lite-wsl/releases/tag/v"
 
-// updateProvider 抽象 mygo.Updater，便于在不访问真实更新源的情况下做 UI 回归测试。
-type updateProvider interface {
-	Enabled() bool
-	Check(context.Context) (*updateCandidate, error)
-}
+var repairInstalledUpdate = appkit.NewRepairFunc(setup.Config(""))
 
-var repairInstalledUpdate = setup.RepairInstallation
-
-type mygoUpdates struct{}
-
-func (mygoUpdates) Enabled() bool { return mygo.Updater.Enabled() }
-
-func (mygoUpdates) Check(ctx context.Context) (*updateCandidate, error) {
-	if err := repairInstalledUpdate(ctx); err != nil {
-		return nil, err
-	}
-	up, err := mygo.Updater.Check(ctx)
-	if err != nil || up == nil {
-		return nil, err
-	}
-	version := strings.TrimPrefix(strings.TrimSpace(up.Version), "v")
-	if version == "" {
-		return nil, nil
-	}
-	return &updateCandidate{
-		Version: version,
-		Notes:   up.Notes,
-		PageURL: "https://github.com/11ximi/lite-wsl/releases/tag/v" + url.PathEscape(version),
-		Install: repairAroundUpdate(up.Install),
-	}, nil
-}
-
-// Repair around the signed installer so both legacy manifests and uninstallers
-// removed by an older update are recovered without rerunning setup.
-func repairAroundUpdate(install func(context.Context, func(int64, int64)) error) func(context.Context, func(int64, int64)) error {
-	return func(ctx context.Context, progress func(int64, int64)) error {
-		if err := repairInstalledUpdate(ctx); err != nil {
-			return err
-		}
-		if err := install(ctx, progress); err != nil {
-			return err
-		}
-		return repairInstalledUpdate(ctx)
-	}
-}
-
-type kitProviderAdapter struct {
-	src updateProvider
-}
-
-func (p kitProviderAdapter) Enabled() bool {
-	return p.src != nil && p.src.Enabled()
-}
-
-func (p kitProviderAdapter) RolledBack() string {
-	if _, ok := p.src.(mygoUpdates); ok {
-		return mygo.Updater.RolledBack()
-	}
-	return ""
-}
-
-func (p kitProviderAdapter) Check(ctx context.Context) (*kitupdater.Candidate, error) {
-	if p.src == nil {
-		return nil, nil
-	}
-	cand, err := p.src.Check(ctx)
-	if err != nil || cand == nil {
-		return nil, err
-	}
-	return &kitupdater.Candidate{
-		Version: cand.Version,
-		Notes:   cand.Notes,
-		PageURL: cand.PageURL,
-		Install: cand.Install,
-	}, nil
+func newMyGoUpdateProvider() kitupdater.Provider {
+	return appkit.NewMyGoUpdaterProvider(appkit.MyGoUpdaterOptions{
+		ReleaseURLBase: releaseURLBase,
+		Repair: func(ctx context.Context) error {
+			return repairInstalledUpdate(ctx)
+		},
+	})
 }
 
 // AutoUpdater bridges github.com/11ximi/lite-kit/updater to the retained UI.
 type AutoUpdater struct {
 	app         *App
-	source      updateProvider
+	source      kitupdater.Provider
 	runner      platform.Runner
 	version     string
 	arch        string
@@ -129,10 +59,10 @@ type AutoUpdater struct {
 }
 
 func NewAutoUpdater(a *App, runner platform.Runner, version, arch string) *AutoUpdater {
-	return newAutoUpdater(a, mygoUpdates{}, runner, version, arch)
+	return newAutoUpdater(a, newMyGoUpdateProvider(), runner, version, arch)
 }
 
-func newAutoUpdater(a *App, source updateProvider, runner platform.Runner, version, arch string) *AutoUpdater {
+func newAutoUpdater(a *App, source kitupdater.Provider, runner platform.Runner, version, arch string) *AutoUpdater {
 	u := &AutoUpdater{
 		app:         a,
 		source:      source,
@@ -155,7 +85,7 @@ func newAutoUpdater(a *App, source updateProvider, runner platform.Runner, versi
 		throttle = -1
 	}
 	u.ctrl = kitupdater.New(kitupdater.Options{
-		Provider:              kitProviderAdapter{src: source},
+		Provider:              source,
 		AutoCheck:             u.automatic,
 		AutoInstall:           u.autoInstall,
 		CheckTimeout:          updateCheckTimeout,
@@ -187,6 +117,13 @@ func newAutoUpdater(a *App, source updateProvider, runner platform.Runner, versi
 
 func (u *AutoUpdater) applySnapshot(s kitupdater.Snapshot) {
 	a := u.app
+	formatDownload := func(downloaded, total int64) string {
+		if total > 0 {
+			return a.t("%s / %s", formatBytesIEC(uint64(downloaded)), formatBytesIEC(uint64(total)))
+		}
+		return a.t("Downloading…")
+	}
+	appkit.SyncUpdateSignals(s, a.updateProgressSignal(), a.updateStageSignal(), formatDownload)
 	switch s.State {
 	case kitupdater.StateUnsupported:
 		if s.Manual || u.source == nil || !u.source.Enabled() {
@@ -219,13 +156,7 @@ func (u *AutoUpdater) applySnapshot(s kitupdater.Snapshot) {
 		a.Update.Error = ""
 		a.Update.Downloaded = s.Downloaded
 		a.Update.Total = s.Total
-		if s.Total > 0 {
-			a.Update.Stage = a.t("%s / %s", formatBytesIEC(uint64(s.Downloaded)), formatBytesIEC(uint64(s.Total)))
-		} else {
-			a.Update.Stage = a.t("Downloading…")
-		}
-		a.updateProgressSignal().Set(updateProgressRatio(s.Downloaded, s.Total))
-		a.updateStageSignal().Set(a.Update.Stage)
+		a.Update.Stage = formatDownload(s.Downloaded, s.Total)
 		if s.Downloaded > 0 {
 			return // 进度更新只写信号，不触发整页 invalidate
 		}
@@ -237,7 +168,6 @@ func (u *AutoUpdater) applySnapshot(s kitupdater.Snapshot) {
 		a.Update.Stage = a.t("Update installed; applies after restart.")
 		a.Update.Error = ""
 		a.Update.Downloaded, a.Update.Total = 0, 0
-		a.updateProgressSignal().Set(1)
 		a.updateStageSignal().Set(a.Update.Stage)
 	case kitupdater.StateWaiting:
 		a.Update.Available = true
@@ -257,8 +187,6 @@ func (u *AutoUpdater) applySnapshot(s kitupdater.Snapshot) {
 			a.Update.Auto = false
 			a.Update.Downloaded, a.Update.Total = 0, 0
 			a.Update.Error = a.t("Update failed: %s. Current app unchanged; retry or open the release page.", s.Err.Error())
-			a.updateProgressSignal().Set(-1)
-			a.updateStageSignal().Set("")
 		} else {
 			a.Update = UpdateInfo{Checked: true, Error: a.t("Update check failed: %s", s.Err.Error())}
 		}
