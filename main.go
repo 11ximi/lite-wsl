@@ -13,6 +13,7 @@ import (
 
 	kitplatform "github.com/11ximi/lite-kit/platform"
 	"github.com/11ximi/lite-ui/appkit"
+	_ "github.com/11ximi/lite-ui/e2e"
 	"github.com/egoist/mygo"
 
 	"lite-wsl/internal/actions"
@@ -268,6 +269,7 @@ func main() {
 			if poller != nil {
 				poller.Stop()
 			}
+			a.CloseTrayPanel()
 			if tray != nil {
 				tray.Destroy()
 			}

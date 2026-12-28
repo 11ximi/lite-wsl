@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/11ximi/lite-kit v0.6.0
-	github.com/11ximi/lite-ui v0.7.0
+	github.com/11ximi/lite-ui v0.8.0
 	github.com/egoist/mygo v1.0.0-beta.15
 	golang.org/x/sys v0.50.0
 )
