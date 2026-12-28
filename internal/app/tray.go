@@ -3,10 +3,14 @@ package app
 import (
 	_ "embed"
 	"log"
+	"runtime"
 	"sync"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/11ximi/lite-ui/tokens"
+	"github.com/11ximi/lite-ui/trayui"
 	"lite-wsl/internal/wsl"
 )
 
@@ -60,77 +64,128 @@ func (a *App) trayTerminalDistro() (wsl.Distro, bool) {
 	return wsl.Distro{}, false
 }
 
-// BuildTrayMenu 生成托盘右键菜单：窗口、默认终端、刷新、按发行版分组的快捷操作与退出。
-func (a *App) BuildTrayMenu(show, refresh, quit func()) *mygo.Menu {
-	items := []*mygo.MenuItem{
-		{Label: a.t("Show window"), Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
-		{Label: a.t("Open default terminal"), Click: func(*mygo.MenuItem, *mygo.Window) {
+// BuildTrayPanel 生成共享 Arc 托盘面板快照：窗口、默认终端、刷新、按发行版列出的快捷动作与退出。
+func (a *App) BuildTrayPanel(show, refresh, quit func()) trayui.Panel {
+	defaultDistro, hasDefault := a.trayTerminalDistro()
+	terminalRow := trayui.Row{
+		Key:   "terminal",
+		Icon:  "terminal",
+		Label: a.t("Open default terminal"),
+		OnClick: func() {
 			if d, ok := a.trayTerminalDistro(); ok {
 				a.Launch("terminal", d, "")
 			} else {
 				a.Toast = a.t("Select or set a default distribution first")
 				a.invalidate()
 			}
-		}},
-		{Label: a.t("Refresh"), Click: func(*mygo.MenuItem, *mygo.Window) { refresh() }},
-		mygo.Separator(),
+		},
 	}
-	if len(a.Distros) == 0 {
-		items = append(items, &mygo.MenuItem{Label: a.t("No distributions"), Disabled: true})
+	if !hasDefault {
+		terminalRow.Disabled = true
+		terminalRow.Subtitle = a.t("Select or set a default distribution first")
 	} else {
-		group := &mygo.MenuItem{Label: a.t("Distribution actions"), Submenu: nil}
+		terminalRow.Hint = defaultDistro.Name
+	}
+	rows := []trayui.Row{
+		{Key: "show", Label: a.t("Show window"), OnClick: show},
+		terminalRow,
+		{Key: "refresh", Icon: "refresh", Label: a.t("Refresh"), OnClick: refresh},
+	}
+
+	distros := make([]trayui.Row, 0, len(a.Distros))
+	if len(a.Distros) == 0 {
+		distros = append(distros, trayui.Row{Key: "no-distros", Label: a.t("No distributions"), Disabled: true})
+	} else {
 		for _, distro := range a.Distros {
 			d := distro
-			sub := []*mygo.MenuItem{
-				{Label: a.t("Open terminal"), Click: func(*mygo.MenuItem, *mygo.Window) { a.Launch("terminal", d, "") }},
-				{Label: a.t("Open File Explorer"), Click: func(*mygo.MenuItem, *mygo.Window) { a.Launch("explorer", d, "") }},
+			state := a.t("Stopped")
+			if d.State == wsl.Running {
+				state = a.t("Running")
+			}
+			if d.Default {
+				state += " · " + a.t("Default")
+			}
+			buttons := []trayui.RowButton{
+				{Key: "terminal", Icon: "terminal", Label: a.t("Open terminal"), OnClick: func() { a.Launch("terminal", d, "") }},
+				{Key: "explorer", Icon: "folder", Label: a.t("Open File Explorer"), OnClick: func() { a.Launch("explorer", d, "") }},
 			}
 			if d.State == wsl.Running {
-				sub = append(sub, &mygo.MenuItem{Label: a.t("Stop distribution…"), Click: func(*mygo.MenuItem, *mygo.Window) {
+				buttons = append(buttons, trayui.RowButton{Key: "stop", Icon: "stop", Label: a.t("Stop distribution…"), Danger: true, OnClick: func() {
 					show()
 					a.AskLifecycle("stop", d)
 					a.invalidate()
 				}})
 			} else if d.State == wsl.Stopped {
-				sub = append(sub, &mygo.MenuItem{Label: a.t("Start distribution"), Click: func(*mygo.MenuItem, *mygo.Window) {
+				buttons = append(buttons, trayui.RowButton{Key: "start", Icon: "play", Label: a.t("Start distribution"), OnClick: func() {
 					a.runLifecycle("start", d)
 					a.invalidate()
 				}})
 			}
-			group.Submenu = append(group.Submenu, &mygo.MenuItem{
-				Label:   d.Name,
-				Submenu: sub,
+			distros = append(distros, trayui.Row{
+				Key:      "distro-" + d.Name,
+				Label:    d.Name,
+				Subtitle: state,
+				Buttons:  buttons,
 			})
 		}
-		items = append(items, group)
 	}
-	items = append(items, mygo.Separator(), &mygo.MenuItem{Label: a.t("Quit"), Click: func(*mygo.MenuItem, *mygo.Window) { quit() }})
-	return mygo.NewMenu(items)
+
+	return trayui.Panel{
+		AppName: "Lite WSL",
+		AppIcon: trayIcon,
+		Status:  a.trayToolTip(),
+		Sections: []trayui.Section{
+			{Rows: rows},
+			{Title: a.t("Distributions"), Rows: distros},
+			{Rows: []trayui.Row{{Key: "quit", Icon: "power", Label: a.t("Quit"), OnClick: quit}}},
+		},
+	}
 }
 
 // SetupTray 失败时返回错误，调用方保留窗口内操作路径，不把托盘设为唯一入口。
-// 左键单击托盘图标立即显示并聚焦主窗口；右键弹出快捷菜单。
+// 左键单击托盘图标立即显示并聚焦主窗口；Windows/macOS 右键打开共享 Arc 托盘面板，Linux 使用同一快照生成的原生菜单。
 func (a *App) SetupTray(show func(), refresh func(), quit func()) (*mygo.Tray, error) {
 	tray, e := mygo.NewTray(mygo.TrayOptions{
 		ID:      "lite-wsl",
 		Icon:    trayIcon,
 		ToolTip: "Lite WSL",
-		Menu:    a.BuildTrayMenu(show, refresh, quit),
 	})
 	if e != nil {
 		log.Println("托盘不可用:", e)
 		return nil, e
 	}
+	panel := trayui.New(tray, func() trayui.Panel {
+		return a.BuildTrayPanel(show, refresh, quit)
+	}, trayui.Options{
+		Tokens: func(dark bool) tokens.Tokens { return tokensFor(a.currentTheme(), dark) },
+		Font:   a.currentUIFont(),
+		Width:  300,
+	})
+	a.trayPanel = panel
 	tray.SetToolTip(a.trayToolTip())
 	tray.OnClick(func() { show() })
+	if runtime.GOOS == "linux" {
+		tray.SetMenu(panel.Menu())
+	} else {
+		tray.OnRightClick(panel.Toggle)
+	}
 	return tray, nil
 }
 
-// SyncTray 在列表变化后刷新托盘菜单，使运行中/停止状态保持最新。
+// SyncTray 在列表变化后刷新托盘提示与 Linux 原生菜单，使运行中/停止状态保持最新。
 func (a *App) SyncTray(tray *mygo.Tray, show func(), refresh func(), quit func()) {
 	if tray == nil {
 		return
 	}
-	tray.SetMenu(a.BuildTrayMenu(show, refresh, quit))
 	tray.SetToolTip(a.trayToolTip())
+	if a.trayPanel != nil && runtime.GOOS == "linux" {
+		tray.SetMenu(a.trayPanel.Menu())
+	}
+}
+
+// CloseTrayPanel 在退出前关闭仍然打开的托盘面板。
+func (a *App) CloseTrayPanel() {
+	if a.trayPanel != nil {
+		a.trayPanel.Close()
+	}
 }

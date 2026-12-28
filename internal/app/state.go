@@ -7,6 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/11ximi/lite-ui/trayui"
+
 	"lite-wsl/internal/actions"
 	"lite-wsl/internal/backups"
 	"lite-wsl/internal/config"
@@ -118,6 +120,7 @@ type App struct {
 	ResourceHistory                             map[string]*distroResourceHistory
 
 	Distros                []wsl.Distro
+	trayPanel              *trayui.Controller
 	Query, Selected        string
 	ListErr, Status, Toast string
 

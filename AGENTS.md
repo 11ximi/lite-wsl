@@ -12,7 +12,7 @@ Lite WSL 是一个基于 Go + [MyGo](https://github.com/egoist/mygo) Native UI �
 | --- | --- |
 | Go | 1.27.4+（`go.mod` 要求 1.27.4） |
 | UI | `github.com/egoist/mygo` **v1.0.0-beta.15**（预发行版本，`go.mod` 与构建脚本固定，不随意升级）：原生窗口、signal 驱动保留式 `ui`、`style` 属性与动效、绘图、主题、托盘、对话框、官方更新器、`ui.NewTester` headless 测试 |
-| 其他依赖 | `github.com/11ximi/lite-ui` **v0.7.0**（共享 MyGo 1.0 UI 体系：`tokens` 语义令牌与玻璃、`motion` 动效、`icons` 线形图标、`components` Arc 原语，跨应用功能块 `setupui` / `startupui` / `appearanceui` / `languageui` / `updateui`，以及薄运行时桥接层 `appkit`）；`github.com/11ximi/lite-kit` **v0.6.0**（共享纯 Go 基础库：`atomicfile` 原子写与损坏备份、`i18n` 目录、`theme`、`setup` 安装引擎、`updater` 状态机、`platform` 内存裁剪与自启、`packaging`，不依赖 MyGo）；`golang.org/x/sys` v0.50.0（Windows 进程与注册表）；MyGo 的间接依赖（含 `golang.org/x/crypto`、`github.com/cloudflare/circl` 等）保持由 `go.mod` 锁定 |
+| 其他依赖 | `github.com/11ximi/lite-ui` **v0.8.0**（共享 MyGo 1.0 UI 体系：`tokens` 语义令牌与玻璃、`motion` 动效、`icons` 线形图标、`components` Arc 原语，跨应用功能块 `setupui` / `startupui` / `appearanceui` / `languageui` / `updateui`，以及薄运行时桥接层 `appkit`）；`github.com/11ximi/lite-kit` **v0.6.0**（共享纯 Go 基础库：`atomicfile` 原子写与损坏备份、`i18n` 目录、`theme`、`setup` 安装引擎、`updater` 状态机、`platform` 内存裁剪与自启、`packaging`，不依赖 MyGo）；`golang.org/x/sys` v0.50.0（Windows 进程与注册表）；MyGo 的间接依赖（含 `golang.org/x/crypto`、`github.com/cloudflare/circl` 等）保持由 `go.mod` 锁定 |
 | 平台 | Windows 为主力（amd64 发布；ARM64 仅做交叉编译与包结构检查，**未经实机验证**）；Linux/WSL 用于开发、测试与 `--demo` 界面预览 |
 | 构建约束 | 纯 Go；Windows 构建固定 `CGO_ENABLED=0` 与 `-tags mygo_nowebview`；官方 CLI 自动附加 `mygo_updates`、生产标记与 `-H=windowsgui`，手工交叉编译检查仍须显式传 `-ldflags '-H=windowsgui'` |
 | 版本号 | `mygo.json` 的 `version` 为发行版本来源（同步规则见「版本与发行」） |
@@ -65,7 +65,10 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags mygo_nowebview \
 LITE_WSL_OUT_DIR=dist/candidate ./scripts/build-windows.sh   # 构建 Windows 候选 exe
 ./scripts/build-installer-nsis.sh                # 构建 NSIS 安装包（默认会静默安装；见下）
 ./scripts/build-installer.sh                     # Inno Setup 版本（需 Windows 已装 ISCC）
+CGO_ENABLED=0 go build -tags "e2e,e2e_headless,mygo_nowebview" -o /tmp/lite-wsl-e2e .   # 带自动化调试钩子的无头 e2e 二进制
 ```
+
+- 自动化调试：`main.go` 空白导入 `lite-ui/e2e`，普通构建不链接调试代码；带 `-tags e2e` 构建后链接 MyGo `plugins/automation`，加 `e2e_headless` 再启用 `apptest` 假桌面。启动时设置 `MYGO_AUTOMATION=/tmp/lite-wsl.sock ./lite-wsl-e2e --demo`，另开终端用 `mygo-automation open --socket /tmp/lite-wsl.sock`（或 `mygo-automation list`）从外部读取元素树、点击、输入、截图。
 
 - `--demo` 只用于界面预览，使用模拟后端与临时数据目录；**正式运行绝不自动回退到演示数据**。Linux/WSL 不加 `--demo` 会直接报错退出，这是有意行为。
 - `scripts/build-windows.sh` 与 `scripts/build-release-windows.ps1` 固定调用与 `go.mod` 同版本的 MyGo 官方 CLI（当前 `v1.0.0-beta.15`），并在 `GOFLAGS` 中启用 `-tags=mygo_nowebview -gcflags=all=-l` 缩减二进制与压缩包体积；`go.mod`、构建脚本与版本文档的一致性由 `internal/app/mygo_version_test.go` 守护。脚本默认写入 `/mnt/d/LiteWsl`，不可用时回退 `dist/`；候选验证必须显式设置 `LITE_WSL_OUT_DIR=dist/candidate`。CLI 注入版本、公钥、更新源与生产标记，通过临时文件与原子改名写出程序及 `.mygo-files`，失败不截断旧 exe。
