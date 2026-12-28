@@ -556,3 +556,12 @@
 - 验证命令与结果：`gofmt -l .` 无输出；`go vet ./...` 通过；`go test ./... -count=1` 全部包通过；`go test -race ./internal/app ./internal/wsl ./internal/i18n ./internal/tasks -count=1` 通过；Windows amd64/ARM64 交叉编译通过（临时产物已删除）。
 - 预览：`LITE_WSL_PREVIEW_DIR=/tmp/lite-wsl-restart-previews go test ./internal/app -run TestWSLRestartConfirmPreviews -count=1` 导出并目检 `wsl-restart-{zh,en}-{light,dark}.png`：960×640 最小窗口下标题、说明、受影响发行版列表和两个按钮均可见，无中英文截断。
 - 仍未验证：真实 Windows 上 WSL 崩溃时的恢复流程、真实 `wsl --shutdown` 后只读 `List` 重新初始化时序与系统级异常；本轮仅 fake backend/headless 弹窗与静态交叉编译，未触碰真实 WSL 或用户配置。
+
+## v0.6.8：资源卡片、在线加载、压缩归档与活动页
+
+- 资源监视：修正 CPU/内存图标；内存副行补充 VM 占用百分比；磁盘容量统一 GiB 并移除五格刻度，阈值颜色按当前轮询占比响应；网络记录并绘制下行/上行双序列与图例；采样空态只在图表显示一次。
+- 在线安装：`OnlineLoading` 状态禁用获取按钮并切换文案，空态显示正在获取目录；刷新失败保留已有列表；已安装同名发行版标记并禁用安装。新增 `TestOnlineInstallLoadingRetainsListAndMarksInstalled`。
+- 归档：界面正式支持 `.tar.gz` / `.tar.xz` 导出，保存对话框默认 `发行版名-时间戳.tar.gz` 与压缩格式筛选，打开对话框允许压缩归档过滤；导入按钮在字段未填完时禁用。WSL 3.0.5 真实临时实例探针验证 `.tar.gz` 与 `.tar.xz` 均可导入，结束后 `wsl --unregister` 并删除 `D:\tmp\LiteWslImportProbeTmp*`，前后 `wsl --list --quiet` 均为 `archlinux`、`Ubuntu`。
+- 任务活动与空态：无已完成任务时隐藏清除按钮，无字节进度运行任务显示开始时间与不上报字节进度提示；空态移除侧栏重复提示并新增导入归档入口；备份历史显示总数，超过 8 条可切换显示全部/仅显示最近。
+- 验证命令：`gofmt -l .` 无输出；`go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .`、`CGO_ENABLED=0 go test -count=1 ./...`（13 包）、Windows amd64/arm64 交叉编译通过；已导出并目检资源总览、在线安装、空态与备份页预览。
+- 未验证：真实 Windows 逐项界面交互、ARM64 实机、完整自动更新重启流程。
