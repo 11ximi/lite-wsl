@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.10
+
+- 托盘右键菜单改为共享 `lite-ui/trayui` 的 Arc 风格面板：头部显示应用图标与运行中数量；提供显示窗口、打开默认终端、刷新；发行版平铺列出并显示运行/停止状态，行内直接提供终端、文件资源管理器与启动/停止按钮；末尾为退出。Linux 托盘保持同一快照生成的原生菜单。
+- 通过 `lite-ui/e2e` 接入按构建标签启用的 MyGo 自动化调试钩子（`e2e` 链接 `plugins/automation`，`e2e_headless` 启用 `apptest` 假桌面）。
+- 升级 `lite-ui` 至 v0.8.0，`THIRD_PARTY_NOTICES.txt` 同步。
+- 已执行 `gofmt -l .`、`go vet ./...`、`mygo@v1.0.0-beta.15 vet .`、`go test -count=1 ./...` 全 13 包、核心包 `-race`、Windows amd64/arm64 交叉编译与 e2e 标签构建，详见 [v0.6.10 发行说明](docs/releases/v0.6.10.md)。
+
 ## v0.6.9
 
 - 升级基础库依赖至 `lite-kit v0.6.0` 与 `lite-ui v0.7.0`，将安装/卸载 CLI 分发、MyGo 更新桥接、窗口材质、空闲内存回收与设置行原语统一收口至共享 `lite-ui/appkit` 与 `lite-ui/components`（[#43](https://github.com/11ximi/lite-wsl/pull/43)）。
