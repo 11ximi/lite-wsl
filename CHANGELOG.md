@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.5
+
+- 修复旧安装在自动更新时丢失 `Uninstall.exe`：检查与安装更新前迁移旧文件清单，安装后再次核对；已经缺失的卸载器从本应用程序恢复，无需重跑安装器。保留已有卸载器、便携版和用户文件，异常清单或修复失败时中止替换并保留原文件。
+- 采用上游 `lite-kit v0.5.2` 的共享补救，见 [#35](https://github.com/11ximi/lite-wsl/pull/35) 与 [lite-kit #5](https://github.com/11ximi/lite-kit/pull/5)。
+- Linux 全量测试、静态检查与 Windows amd64/arm64 交叉编译通过；上游 Windows/Linux 实际 MyGo 签名更新互操作测试通过。验证范围与升级说明见 [v0.6.5 发行说明](docs/releases/v0.6.5.md)。
+
 ## v0.6.4
 
 - **移除设置页常驻「设置已保存」提示**：设置全部点击即生效，底栏默认「所有更改已保存」已表达保存状态；删除 `SettingsMsg` 及成功提示分支，仅保留错误告警与默认态，写入失败回滚不变。
