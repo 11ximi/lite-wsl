@@ -572,3 +572,10 @@
 - 安装/卸载 CLI 收口至 `appkit.HandleSetupCLI` 并统一启用 `UseHandOffUninstall`；自动更新桥接切换至 `appkit.NewMyGoUpdaterProvider`、`appkit.NewRepairFunc` 与 `appkit.SyncUpdateSignals`；窗口材质、延迟工作集裁剪、常驻内存预算与静默启动更新确认分别切到 `appkit` 与 `kitplatform.ConfigureTrayMemory`。
 - 验证命令：`gofmt -l .` 无输出；`go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .`、`go test -count=1 ./...`（含 `TestDisplayedVersionMatchesManifest` 与 `TestSetupFlagsAcceptLiteKitWorkerArgs`）、核心包 `-race` 竞态测试与 Windows amd64/arm64 交叉编译通过。
 - 未验证：真实 Windows 上 DWM 渲染、原生目录弹窗、真实托盘静默启动与签名自更新重启往返；ARM64 未实机运行。
+
+## v0.6.10：Arc 托盘面板与 e2e 调试钩子
+
+- 托盘右键改为共享 `lite-ui/trayui` Arc 面板（头部状态、默认终端、平铺发行版及行内终端/资源管理器/启停按钮、退出），Linux 使用同一快照生成的原生菜单；新增 `TestTrayPanelReflectsDistrosAndActions`。
+- 通过 `lite-ui/e2e` 接入 `e2e` / `e2e_headless` 构建标签；升级 `lite-ui` 至 `v0.8.0` 并同步 `THIRD_PARTY_NOTICES.txt`。
+- 验证命令：`gofmt -l .` 无输出；`go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .`、`CGO_ENABLED=0 go test -count=1 ./...`（13 包）、核心包 `-race`、六平台交叉编译与 e2e 标签构建通过；已用无头 Tester 导出并目检托盘面板深/浅色预览。
+- 未验证：真实 Windows 上托盘右键 Flyout 锚定与 Acrylic 材质观感、真实托盘静默启动与签名自更新重启往返；ARM64 未实机运行。
