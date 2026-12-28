@@ -40,7 +40,6 @@ var zhCN = map[string]string{
 	"Add action":                   "添加动作",
 	"Advanced text editor":         "高级文本编辑",
 	"All":                          "全部",
-	"All changes saved":            "所有更改已保存",
 	"Allow Windows Firewall rules to filter WSL network traffic.":                        "允许 Windows 防火墙规则过滤 WSL 网络流量。",
 	"Allow Windows to reclaim unused memory from the WSL 2 VM.":                          "允许 Windows 回收 WSL 2 虚拟机释放的未用内存。",
 	"Allow accessing WSL 2 ports via localhost.":                                         "允许通过 localhost 访问 WSL 2 内的服务端口。",

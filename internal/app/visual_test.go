@@ -337,8 +337,8 @@ func TestSettingsInstantSaveHasNoStickySaveBar(t *testing.T) {
 		}
 		tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 		tt.Frame()
-		if tt.HasText("保存设置") || tt.HasText(a.t("Settings saved")) || !tt.HasText(a.t("All changes saved")) {
-			t.Fatalf("%dx%d 点击开关后应即时保存并保持已保存状态: %s", size[0], size[1], texts(tt))
+		if tt.HasText("保存设置") || tt.HasText(a.t("Settings saved")) || tt.HasText("所有更改已保存") {
+			t.Fatalf("%dx%d 点击开关后不应显示常驻保存提示: %s", size[0], size[1], texts(tt))
 		}
 	}
 }

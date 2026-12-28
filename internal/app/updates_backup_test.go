@@ -370,6 +370,7 @@ func TestSettingsBottomFootersShareBaseline(t *testing.T) {
 	a, _ := newTestApp(t, fb)
 	a.Updates = &fakeUpdates{automatic: true}
 	a.OpenSettings()
+	a.SettingsErr = "保存设置失败"
 	tt := ui.NewTesterWith(a.View, 1220, 800, ui.TesterOptions{Dark: true})
 	tt.SetTitleBar(ui.TitleBar{Height: 36, Right: 138, Bottom: 36})
 	tt.Frame()
@@ -377,9 +378,9 @@ func TestSettingsBottomFootersShareBaseline(t *testing.T) {
 	if !ok {
 		t.Fatal("找不到设置版本页脚")
 	}
-	right, ok := tt.AccessNamed(a.t("All changes saved"))
+	right, ok := tt.AccessNamed("保存设置失败")
 	if !ok {
-		t.Fatal("找不到设置保存状态")
+		t.Fatal("找不到设置错误状态")
 	}
 	lc := left.Bounds.Y + left.Bounds.H/2
 	rc := right.Bounds.Y + right.Bounds.H/2
