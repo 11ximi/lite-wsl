@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.9
+
+- 升级基础库依赖至 `lite-kit v0.6.0` 与 `lite-ui v0.7.0`，将安装/卸载 CLI 分发、MyGo 更新桥接、窗口材质、空闲内存回收与设置行原语统一收口至共享 `lite-ui/appkit` 与 `lite-ui/components`（[#43](https://github.com/11ximi/lite-wsl/pull/43)）。
+- 补齐静默启动（`--minimized`）托盘就绪后的 `ConfirmMinimizedStart` 更新健康确认，避免仅驻留托盘启动后异常退出触发下次启动误回退。
+- 图形卸载入口统一启用 `UseHandOffUninstall` 交接路径，与安装/静默卸载共用同一套 `lite-kit/setup` 引擎。
+- 已执行 `gofmt -l .`、`go vet ./...`、`mygo@v1.0.0-beta.15 vet .`、`go test -count=1 ./...`（全 13 包）、核心包 `-race` 与 Windows amd64/arm64 交叉编译，详见 [v0.6.9 发行说明](docs/releases/v0.6.9.md)。
+
 ## v0.6.8
 
 - 资源监视四卡优化：修正 CPU/内存图标语义，内存补充 VM 占用百分比，磁盘容量统一 GiB 并移除五格刻度、阈值颜色随轮询刷新，卡片更紧凑，网络改为双向曲线并附下行/上行图例。

@@ -565,3 +565,10 @@
 - 任务活动与空态：无已完成任务时隐藏清除按钮，无字节进度运行任务显示开始时间与不上报字节进度提示；空态移除侧栏重复提示并新增导入归档入口；备份历史显示总数，超过 8 条可切换显示全部/仅显示最近。
 - 验证命令：`gofmt -l .` 无输出；`go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .`、`CGO_ENABLED=0 go test -count=1 ./...`（13 包）、Windows amd64/arm64 交叉编译通过；已导出并目检资源总览、在线安装、空态与备份页预览。
 - 未验证：真实 Windows 逐项界面交互、ARM64 实机、完整自动更新重启流程。
+
+## v0.6.9：收口 `lite-ui/appkit` 与 `lite-kit v0.6.0`
+
+- 升级 `github.com/11ximi/lite-kit` 至 `v0.6.0`、`github.com/11ximi/lite-ui` 至 `v0.7.0`（PR #43），同步更新 `THIRD_PARTY_NOTICES.txt`。
+- 安装/卸载 CLI 收口至 `appkit.HandleSetupCLI` 并统一启用 `UseHandOffUninstall`；自动更新桥接切换至 `appkit.NewMyGoUpdaterProvider`、`appkit.NewRepairFunc` 与 `appkit.SyncUpdateSignals`；窗口材质、延迟工作集裁剪、常驻内存预算与静默启动更新确认分别切到 `appkit` 与 `kitplatform.ConfigureTrayMemory`。
+- 验证命令：`gofmt -l .` 无输出；`go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .`、`go test -count=1 ./...`（含 `TestDisplayedVersionMatchesManifest` 与 `TestSetupFlagsAcceptLiteKitWorkerArgs`）、核心包 `-race` 竞态测试与 Windows amd64/arm64 交叉编译通过。
+- 未验证：真实 Windows 上 DWM 渲染、原生目录弹窗、真实托盘静默启动与签名自更新重启往返；ARM64 未实机运行。
