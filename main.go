@@ -8,11 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"sync/atomic"
 	"time"
 
 	kitplatform "github.com/11ximi/lite-kit/platform"
+	"github.com/11ximi/lite-ui/appkit"
 	"github.com/egoist/mygo"
 
 	"lite-wsl/internal/actions"
@@ -28,26 +28,18 @@ import (
 
 func configureRuntimeMemory() {
 	// 面向常驻托盘的轻量桌面壳：收紧 GC 触发阈值与软上限，保持堆紧凑。
-	debug.SetGCPercent(40)
-	debug.SetMemoryLimit(32 << 20)
+	kitplatform.ConfigureTrayMemory(0, 0)
 }
 
 func main() {
 	configureRuntimeMemory()
-	demo := flag.Bool("demo", false, "使用模拟数据预览界面，不访问真实 WSL")
-	dataOverride := flag.String("data-dir", "", "指定独立应用数据目录")
-	var sf setupFlags
-	addSetupFlags(flag.CommandLine, &sf)
-	minimizedStart := flag.Bool("minimized", false, "静默启动：仅驻留系统托盘，不显示主窗口")
-	flag.Parse()
-
-	if setup.IsUninstallerName(os.Args[0]) {
-		sf.uninstall = true
-	}
-	if sf.setup || sf.uninstall || sf.worker {
-		runSetupCommand(sf)
+	if handleSetupCLI(os.Args[0], os.Args[1:]) {
 		return
 	}
+	demo := flag.Bool("demo", false, "使用模拟数据预览界面，不访问真实 WSL")
+	dataOverride := flag.String("data-dir", "", "指定独立应用数据目录")
+	minimizedStart := flag.Bool("minimized", false, "静默启动：仅驻留系统托盘，不显示主窗口")
+	flag.Parse()
 	processStarted := time.Now()
 	if runtime.GOOS != "windows" && !*demo {
 		log.Fatal("正式运行仅支持 Windows；Linux/WSL 请显式使用 --demo")
@@ -155,10 +147,7 @@ func main() {
 			if !alive.Load() {
 				return
 			}
-			vib := windowVibrancyFor(mode, kitplatform.SupportsSystemMaterial())
-			win.SetVibrancy(vib)
-			bg := windowBackgroundFor(mode, runtime.GOOS != "linux", kitplatform.SupportsSystemMaterial())
-			win.SetBackgroundColor(bg)
+			appkit.ApplyWindowMaterial(win, mode)
 		}
 		a.Dispatch = func(f func()) {
 			if !alive.Load() {
@@ -209,6 +198,8 @@ func main() {
 			win.Show()
 			win.Focus()
 		}
+		// 静默启动不显示窗口，托盘就绪后主动确认更新，避免之后异常结束触发回退。
+		appkit.ConfirmMinimizedStart(*minimizedStart, tray != nil)
 
 		// quitting 区分用户主动退出与普通关窗；退出时 OnClose 不能再拦成托盘。
 		var quitting atomic.Bool
@@ -255,9 +246,7 @@ func main() {
 			a.NotifyChanged()
 		})
 		mygo.App.OnQuitCanceled(func() { quitting.Store(false); a.Confirm = nil; a.NotifyChanged() })
-		hideTrimmer := kitplatform.NewIdleTrimmer(kitplatform.DefaultIdleTrimDelay, func() bool {
-			return alive.Load() && (!win.IsVisible() || win.IsMinimized())
-		})
+		hideTrimmer := appkit.NewWindowIdleTrimmer(win, alive.Load, kitplatform.DefaultIdleTrimDelay)
 		cancelHideTrim := hideTrimmer.Cancel
 		scheduleHideTrim := hideTrimmer.Schedule
 
@@ -457,20 +446,11 @@ func themeSource(name string) mygo.ThemeSource {
 }
 
 func windowVibrancyFor(mode string, systemMaterial bool) mygo.Vibrancy {
-	if (mode == "" || mode == "glass") && systemMaterial {
-		return mygo.VibrancyGlass
-	}
-	return mygo.VibrancyNone
+	return appkit.WindowVibrancy(mode, systemMaterial)
 }
 
 func windowBackgroundFor(mode string, materialAvail, systemMaterial bool) string {
-	if mode == "" {
-		mode = "glass"
-	}
-	if materialAvail && (mode == "transparent" || (mode == "glass" && systemMaterial)) {
-		return "#00000000"
-	}
-	return ""
+	return appkit.WindowBackground(mode, materialAvail, systemMaterial)
 }
 
 // mainWindowOptions 保留原生窗口边缘、阴影与三键，使用 36px 简洁顶栏并对齐 lite-music 的透明玻璃配置。

@@ -1,33 +1,53 @@
 package main
 
 import (
-	"flag"
+	"context"
 	"testing"
 
+	kitsetup "github.com/11ximi/lite-kit/setup"
+	"github.com/11ximi/lite-ui/appkit"
+	"github.com/11ximi/lite-ui/setupui"
 	"github.com/egoist/mygo"
 	"lite-wsl/internal/app"
 )
 
-// lite-kit 卸载交接启动的静默清理进程参数必须能被标准 flag 解析，否则会直接退出。
+// lite-kit 卸载交接启动的静默清理进程参数必须能被 appkit.HandleSetupCLI 正确分发。
 func TestSetupFlagsAcceptLiteKitWorkerArgs(t *testing.T) {
-	var f setupFlags
-	fs := flag.NewFlagSet("lite-wsl", flag.ContinueOnError)
-	addSetupFlags(fs, &f)
-	args := []string{"--uninstall-worker", "--dir", `D:\LiteWsl`, "--wait-pid", "4321", "--silent", "--remove-user-data"}
-	if err := fs.Parse(args); err != nil {
-		t.Fatalf("flag parse failed: %v", err)
+	// 普通启动参数（含 --demo / --minimized）不应被安装入口拦截。
+	handled, code, err := appkit.HandleSetupCLI(context.Background(), "LiteWsl.exe", []string{"--demo", "--minimized"}, setupCLIConfig(nil))
+	if handled || code != 0 || err != nil {
+		t.Fatalf("normal args should pass through: handled=%v code=%d err=%v", handled, code, err)
 	}
-	if !f.worker || !f.silent || !f.removeData || f.waitPID != 4321 || f.dir != `D:\LiteWsl` {
-		t.Fatalf("unexpected parsed flags: %+v", f)
+
+	// 验证 lite-kit/setup.Parse 接收卸载清理进程交接参数与 --remove-data 别名。
+	opts, ok, err := kitsetup.Parse([]string{"--uninstall-worker", "--dir", `D:\LiteWsl`, "--wait-pid", "4321", "--silent", "--remove-user-data"})
+	if err != nil || !ok {
+		t.Fatalf("worker parse failed: ok=%v err=%v", ok, err)
 	}
-	var g setupFlags
-	gs := flag.NewFlagSet("lite-wsl", flag.ContinueOnError)
-	addSetupFlags(gs, &g)
-	if err := gs.Parse([]string{"--uninstall", "--silent", "--remove-data", "--dir", `D:\LiteWsl`}); err != nil {
-		t.Fatalf("flag parse failed: %v", err)
+	if opts.Mode != kitsetup.ModeUninstallWorker || !opts.Silent || !opts.RemoveUserData || opts.WaitPID != 4321 || opts.Dir != `D:\LiteWsl` {
+		t.Fatalf("unexpected parsed worker opts: %+v", opts)
 	}
-	if !g.uninstall || !g.silent || !g.removeData {
-		t.Fatalf("unexpected parsed flags: %+v", g)
+	opts2, ok2, err := kitsetup.Parse([]string{"--uninstall", "--silent", "--remove-data", "--dir", `D:\LiteWsl`})
+	if err != nil || !ok2 {
+		t.Fatalf("uninstall parse failed: ok=%v err=%v", ok2, err)
+	}
+	if opts2.Mode != kitsetup.ModeUninstall || !opts2.Silent || !opts2.RemoveUserData || opts2.Dir != `D:\LiteWsl` {
+		t.Fatalf("unexpected parsed uninstall opts: %+v", opts2)
+	}
+
+	// 图形模式交由 RunWindow，并自动启用 UseHandOffUninstall。
+	var gotCfg setupui.Config
+	cfg := setupCLIConfig(nil)
+	cfg.RunWindow = func(c setupui.Config) error {
+		gotCfg = c
+		return nil
+	}
+	handled, code, err = appkit.HandleSetupCLI(context.Background(), "Uninstall.exe", []string{"--remove-data"}, cfg)
+	if !handled || code != 0 || err != nil {
+		t.Fatalf("Uninstall.exe dispatch failed: handled=%v code=%d err=%v", handled, code, err)
+	}
+	if gotCfg.Options.Mode != kitsetup.ModeUninstall || !gotCfg.Options.RemoveUserData || !gotCfg.UseHandOffUninstall {
+		t.Fatalf("unexpected GUI uninstall config: mode=%v removeData=%v handoff=%v", gotCfg.Options.Mode, gotCfg.Options.RemoveUserData, gotCfg.UseHandOffUninstall)
 	}
 }
 

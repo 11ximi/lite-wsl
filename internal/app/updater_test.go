@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	kitupdater "github.com/11ximi/lite-kit/updater"
+	"github.com/11ximi/lite-ui/appkit"
+	"github.com/egoist/mygo"
 	"lite-wsl/internal/platform"
 	"lite-wsl/internal/tasks"
 	"lite-wsl/internal/wsl"
@@ -15,16 +18,17 @@ import (
 type fakeUpdateSource struct {
 	enabled    bool
 	checkErr   error
-	candidate  *updateCandidate
+	candidate  *kitupdater.Candidate
 	checks     int
 	installs   int
 	installErr error
 	install    func(context.Context, func(int64, int64)) error
 }
 
-func (f *fakeUpdateSource) Enabled() bool { return f.enabled }
+func (f *fakeUpdateSource) Enabled() bool      { return f.enabled }
+func (f *fakeUpdateSource) RolledBack() string { return "" }
 
-func (f *fakeUpdateSource) Check(context.Context) (*updateCandidate, error) {
+func (f *fakeUpdateSource) Check(context.Context) (*kitupdater.Candidate, error) {
 	f.checks++
 	if f.checkErr != nil {
 		return nil, f.checkErr
@@ -32,11 +36,11 @@ func (f *fakeUpdateSource) Check(context.Context) (*updateCandidate, error) {
 	return f.candidate, nil
 }
 
-func (f *fakeUpdateSource) installCandidate(version string) *updateCandidate {
-	return &updateCandidate{
+func (f *fakeUpdateSource) installCandidate(version string) *kitupdater.Candidate {
+	return &kitupdater.Candidate{
 		Version: version,
 		Notes:   "- signed release notes",
-		PageURL: "https://github.com/11ximi/lite-wsl/releases/tag/v" + version,
+		PageURL: releaseURLBase + version,
 		Install: func(ctx context.Context, progress func(int64, int64)) error {
 			f.installs++
 			if progress != nil {
@@ -69,21 +73,33 @@ func TestUpdateInstallRepairsExistingInstallation(t *testing.T) {
 		repairs++
 		return nil
 	}
-	install := repairAroundUpdate(func(context.Context, func(int64, int64)) error {
-		installs++
-		if repairs != 1 {
-			t.Fatalf("installer started before repair: repairs=%d", repairs)
-		}
-		return nil
+	provider := appkit.NewMyGoUpdaterProvider(appkit.MyGoUpdaterOptions{
+		ReleaseURLBase: releaseURLBase,
+		Repair:         func(ctx context.Context) error { return repairInstalledUpdate(ctx) },
+		EnabledFn:      func() bool { return true },
+		CheckFn: func(context.Context) (*mygo.Update, error) {
+			return &mygo.Update{Version: "v0.6.9", Notes: "notes"}, nil
+		},
+		InstallFn: func(context.Context, *mygo.Update, func(int64, int64)) error {
+			installs++
+			if repairs != 2 {
+				t.Fatalf("installer started before check+pre-install repairs: repairs=%d", repairs)
+			}
+			return nil
+		},
 	})
-	if err := install(context.Background(), nil); err != nil || repairs != 2 || installs != 1 {
+	cand, err := provider.Check(context.Background())
+	if err != nil || cand == nil || cand.PageURL != releaseURLBase+"0.6.9" {
+		t.Fatalf("Check: %v cand=%+v", err, cand)
+	}
+	if err := cand.Install(context.Background(), nil); err != nil || repairs != 3 || installs != 1 {
 		t.Fatalf("Install: %v, repairs=%d installs=%d", err, repairs, installs)
 	}
 	repairInstalledUpdate = func(context.Context) error { return problem }
-	if err := install(context.Background(), nil); !errors.Is(err, problem) || installs != 1 {
+	if err := cand.Install(context.Background(), nil); !errors.Is(err, problem) || installs != 1 {
 		t.Fatalf("Install proceeded after repair failure: %v, installs=%d", err, installs)
 	}
-	if _, err := (mygoUpdates{}).Check(context.Background()); !errors.Is(err, problem) {
+	if _, err := newMyGoUpdateProvider().Check(context.Background()); !errors.Is(err, problem) {
 		t.Fatalf("Check did not surface repair failure: %v", err)
 	}
 }

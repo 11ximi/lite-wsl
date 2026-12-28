@@ -138,6 +138,10 @@ func (u *SetupUI) buildConfig() setupui.Config {
 			if errors.As(err, &running) {
 				return i18n.TFor(lang, "%s is currently running. Quit it from the system tray and try again.", running.Process)
 			}
+			var kitRunning *kitsetup.ErrProcessesRunning
+			if errors.As(err, &kitRunning) && len(kitRunning.Processes) > 0 {
+				return i18n.TFor(lang, "%s is currently running. Quit it from the system tray and try again.", kitRunning.Processes[0].Path)
+			}
 			return ""
 		},
 	}
@@ -158,6 +162,40 @@ func (u *SetupUI) ensureInner() *setupui.UI {
 	}
 	u.inner = setupui.New(u.buildConfig())
 	return u.inner
+}
+
+// BuildSetupUIConfig builds the interactive setupui.Config for appkit.HandleSetupCLI,
+// preserving Lite WSL's branding, copy, and hand-off uninstall behavior.
+func BuildSetupUIConfig(opts kitsetup.Options, eng *kitsetup.Engine, userDataDir string) setupui.Config {
+	dir := opts.Dir
+	if strings.TrimSpace(dir) == "" && eng != nil {
+		dir = eng.DefaultDir()
+	}
+	mode := SetupModeInstall
+	if opts.Mode == kitsetup.ModeUninstall {
+		mode = SetupModeUninstall
+	}
+	u := NewSetupUI(mode, nil, Version, opts.Source, dir, userDataDir)
+	u.RemoveUserData = opts.RemoveUserData
+	cfg := u.buildConfig()
+	cfg.Options.Mode = opts.Mode
+	if opts.DesktopSet {
+		cfg.Options.Desktop = opts.Desktop
+	}
+	if opts.StartMenuSet {
+		cfg.Options.StartMenu = opts.StartMenu
+	}
+	if opts.AutoStartSet {
+		cfg.Options.AutoStart = opts.AutoStart
+	}
+	if opts.AutoStartSilentSet {
+		cfg.Options.AutoStartSilent = opts.AutoStartSilent
+	}
+	if eng != nil {
+		cfg.Engine = setupui.NewKitEngine(eng)
+	}
+	cfg.UseHandOffUninstall = true
+	return cfg
 }
 
 // RunWindow launches the shared native setup window via lite-ui/setupui.RunWindow.
