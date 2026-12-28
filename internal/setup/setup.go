@@ -123,6 +123,17 @@ func Config(version string) kitsetup.Config {
 	}
 }
 
+// Capture the installed path before MyGo can move the running executable aside.
+var installedExecutable, installedExecutableErr = os.Executable()
+
+// RepairInstallation protects existing registered installs before and after auto-updates.
+func RepairInstallation(ctx context.Context) error {
+	if installedExecutableErr != nil {
+		return installedExecutableErr
+	}
+	return kitsetup.New(Config(""), nil).RepairInstallation(ctx, installedExecutable)
+}
+
 // IsUninstallerName reports whether executable name is Uninstall.exe.
 func IsUninstallerName(name string) bool { return kitsetup.IsUninstallerName(name) }
 

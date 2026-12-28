@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lite-wsl/internal/platform"
+	"lite-wsl/internal/setup"
 )
 
 const Version = "0.6.4"
@@ -41,11 +42,16 @@ type updateProvider interface {
 	Check(context.Context) (*updateCandidate, error)
 }
 
+var repairInstalledUpdate = setup.RepairInstallation
+
 type mygoUpdates struct{}
 
 func (mygoUpdates) Enabled() bool { return mygo.Updater.Enabled() }
 
 func (mygoUpdates) Check(ctx context.Context) (*updateCandidate, error) {
+	if err := repairInstalledUpdate(ctx); err != nil {
+		return nil, err
+	}
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil || up == nil {
 		return nil, err
@@ -58,8 +64,22 @@ func (mygoUpdates) Check(ctx context.Context) (*updateCandidate, error) {
 		Version: version,
 		Notes:   up.Notes,
 		PageURL: "https://github.com/11ximi/lite-wsl/releases/tag/v" + url.PathEscape(version),
-		Install: up.Install,
+		Install: repairAroundUpdate(up.Install),
 	}, nil
+}
+
+// Repair around the signed installer so both legacy manifests and uninstallers
+// removed by an older update are recovered without rerunning setup.
+func repairAroundUpdate(install func(context.Context, func(int64, int64)) error) func(context.Context, func(int64, int64)) error {
+	return func(ctx context.Context, progress func(int64, int64)) error {
+		if err := repairInstalledUpdate(ctx); err != nil {
+			return err
+		}
+		if err := install(ctx, progress); err != nil {
+			return err
+		}
+		return repairInstalledUpdate(ctx)
+	}
 }
 
 type kitProviderAdapter struct {

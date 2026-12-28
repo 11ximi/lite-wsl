@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	kitsetup "github.com/11ximi/lite-kit/setup"
 )
 
 type fakeSystem struct {
@@ -93,6 +95,10 @@ func TestInstallUpgradeAndCleanUninstall(t *testing.T) {
 	if !IsUpgrade(target) {
 		t.Fatal("expected IsUpgrade=true when legacy exe exists")
 	}
+	// Legacy lite-kit manifests listed the installer's uninstaller and the manifest itself.
+	if err := kitsetup.WriteManifest(target, []string{AppExe, "LICENSE", UninstallExe, FileListName}); err != nil {
+		t.Fatal(err)
+	}
 
 	sys := &fakeSystem{
 		pid: 100,
@@ -133,6 +139,19 @@ func TestInstallUpgradeAndCleanUninstall(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(target, UninstallExe)); err != nil {
 		t.Fatalf("Uninstall.exe missing from install dir: %v", err)
+	}
+	manifest, err := kitsetup.ReadManifest(target)
+	if err != nil {
+		t.Fatalf("ReadManifest: %v", err)
+	}
+	wantManifest := []string{"LICENSE", AppExe, AppIcon, "NOTICE", "README.md", "THIRD_PARTY_NOTICES.txt"}
+	if len(manifest) != len(wantManifest) {
+		t.Fatalf("manifest = %v, want only payload entries %v", manifest, wantManifest)
+	}
+	for i := range wantManifest {
+		if manifest[i] != wantManifest[i] {
+			t.Fatalf("manifest = %v, want %v", manifest, wantManifest)
+		}
 	}
 
 	// Uninstall must remove EVERY installed file (including .mygo-files and README.md) and the empty target dir.

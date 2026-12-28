@@ -12,7 +12,7 @@ Lite WSL 是一个基于 Go + [MyGo](https://github.com/egoist/mygo) Native UI �
 | --- | --- |
 | Go | 1.27.4+（`go.mod` 要求 1.27.4） |
 | UI | `github.com/egoist/mygo` **v1.0.0-beta.15**（预发行版本，`go.mod` 与构建脚本固定，不随意升级）：原生窗口、signal 驱动保留式 `ui`、`style` 属性与动效、绘图、主题、托盘、对话框、官方更新器、`ui.NewTester` headless 测试 |
-| 其他依赖 | `github.com/11ximi/lite-ui` **v0.5.1**（共享 MyGo 1.0 UI 体系：`tokens` 语义令牌与玻璃、`motion` 动效、`icons` 线形图标、`components` Arc 原语，以及跨应用功能块 `setupui` / `startupui` / `appearanceui` / `languageui` / `updateui`）；`github.com/11ximi/lite-kit` **v0.5.0**（共享纯 Go 基础库：`atomicfile` 原子写与损坏备份、`i18n` 目录、`theme`、`setup` 安装引擎、`updater` 状态机、`platform` 内存裁剪与自启、`packaging`，不依赖 MyGo）；`golang.org/x/sys` v0.50.0（Windows 进程与注册表）；MyGo 的间接依赖（含 `golang.org/x/crypto`、`github.com/cloudflare/circl` 等）保持由 `go.mod` 锁定 |
+| 其他依赖 | `github.com/11ximi/lite-ui` **v0.5.1**（共享 MyGo 1.0 UI 体系：`tokens` 语义令牌与玻璃、`motion` 动效、`icons` 线形图标、`components` Arc 原语，以及跨应用功能块 `setupui` / `startupui` / `appearanceui` / `languageui` / `updateui`）；`github.com/11ximi/lite-kit` **v0.5.2**（共享纯 Go 基础库：`atomicfile` 原子写与损坏备份、`i18n` 目录、`theme`、`setup` 安装引擎、`updater` 状态机、`platform` 内存裁剪与自启、`packaging`，不依赖 MyGo）；`golang.org/x/sys` v0.50.0（Windows 进程与注册表）；MyGo 的间接依赖（含 `golang.org/x/crypto`、`github.com/cloudflare/circl` 等）保持由 `go.mod` 锁定 |
 | 平台 | Windows 为主力（amd64 发布；ARM64 仅做交叉编译与包结构检查，**未经实机验证**）；Linux/WSL 用于开发、测试与 `--demo` 界面预览 |
 | 构建约束 | 纯 Go；Windows 构建固定 `CGO_ENABLED=0` 与 `-tags mygo_nowebview`；官方 CLI 自动附加 `mygo_updates`、生产标记与 `-H=windowsgui`，手工交叉编译检查仍须显式传 `-ldflags '-H=windowsgui'` |
 | 版本号 | `mygo.json` 的 `version` 为发行版本来源（同步规则见「版本与发行」） |
