@@ -1,5 +1,5 @@
-github.com/11ximi/lite-kit v0.5.1 h1:Us/afVgYlb80j9phkuzw7jAkiLDA3Itf+Y1M3H7A120=
-github.com/11ximi/lite-kit v0.5.1/go.mod h1:Rwlw9m6NQaCscLj64qVuq6/Pkqo+QQzMMst8+iHFj4U=
+github.com/11ximi/lite-kit v0.5.2-0.20261228024302-23425d713d8a h1:DX+SXssedb9iQDhUulUBTSNWzz3SPoGIEYVVCtQfVp4=
+github.com/11ximi/lite-kit v0.5.2-0.20261228024302-23425d713d8a/go.mod h1:Rwlw9m6NQaCscLj64qVuq6/Pkqo+QQzMMst8+iHFj4U=
 github.com/11ximi/lite-ui v0.6.1 h1:XukBRY2qz61VKvRlsgXNCX91dpJ9pifGoX7rTfyrD24=
 github.com/11ximi/lite-ui v0.6.1/go.mod h1:zk9ynaAeki2o1jQpm62bdhm1/0FTAW/tT1+9zK4Fmzk=
 github.com/cloudflare/circl v1.6.2 h1:hL7VBpHHKzrV5WTfHCaBsgx/HGbBYlgrwvNXEVDYYsQ=

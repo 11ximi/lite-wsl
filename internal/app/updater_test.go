@@ -60,6 +60,34 @@ func (r *installRunner) Run(_ context.Context, req platform.Request) (platform.R
 	return platform.Result{}, r.fail
 }
 
+func TestUpdateInstallRepairsExistingInstallation(t *testing.T) {
+	realRepair := repairInstalledUpdate
+	t.Cleanup(func() { repairInstalledUpdate = realRepair })
+	repairs, installs := 0, 0
+	problem := errors.New("cannot migrate manifest")
+	repairInstalledUpdate = func(context.Context) error {
+		repairs++
+		return nil
+	}
+	install := repairAroundUpdate(func(context.Context, func(int64, int64)) error {
+		installs++
+		if repairs != 1 {
+			t.Fatalf("installer started before repair: repairs=%d", repairs)
+		}
+		return nil
+	})
+	if err := install(context.Background(), nil); err != nil || repairs != 2 || installs != 1 {
+		t.Fatalf("Install: %v, repairs=%d installs=%d", err, repairs, installs)
+	}
+	repairInstalledUpdate = func(context.Context) error { return problem }
+	if err := install(context.Background(), nil); !errors.Is(err, problem) || installs != 1 {
+		t.Fatalf("Install proceeded after repair failure: %v, installs=%d", err, installs)
+	}
+	if _, err := (mygoUpdates{}).Check(context.Background()); !errors.Is(err, problem) {
+		t.Fatalf("Check did not surface repair failure: %v", err)
+	}
+}
+
 func TestAutoUpdaterOfficialCheckInstallAndRelaunch(t *testing.T) {
 	fb := &fakeBackend{distros: []wsl.Distro{{Name: "Ubuntu", State: wsl.Running}}}
 	a, _ := newTestApp(t, fb)
