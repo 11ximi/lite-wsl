@@ -582,9 +582,12 @@ func (a *App) viewWSLConfigStickyBar(barBg s.Color) {
 	})
 }
 
-// viewSettingsStickyBar 仅在 .wslconfig 编辑页展示显式保存栏；常规设置全部点击即生效，
-// 右下角与左侧版本栏保持 34 DIP 等高基线并预留错误槽位，无错误时不展示常驻成功文案。
+// viewSettingsStickyBar 仅在 .wslconfig 编辑页展示显式保存栏，或在常规设置保存失败时
+// 展示错误条；常规设置全部点击即生效，正常状态不渲染底栏，避免留下空白装饰块。
 func (a *App) viewSettingsStickyBar(isModal bool) {
+	if a.SettingsTab != 1 && a.SettingsErr == "" {
+		return
+	}
 	d := design()
 	barBg := tintedSurface(d, d.WellBg, 0.34, 0.46)
 	if isModal {
@@ -595,9 +598,6 @@ func (a *App) viewSettingsStickyBar(isModal bool) {
 		return
 	}
 	ui.Row().Key("settings-sticky-bar").Style(s.NoShrink(true), s.Width(s.Fill), s.Height(34), s.Padding(0, 18), s.Gap(6), s.Align(s.Center), s.Background(barBg), s.BorderWidth(1, 0, 0, 0), s.BorderColor(d.Line1)).Children(func() {
-		if a.SettingsErr == "" {
-			return
-		}
 		ui.Icon(iconSVG("alert")).Style(s.FontSize(iconSm), s.TextColor(d.Danger), s.NoShrink(true))
 		ui.Text(a.SettingsErr).Style(s.FontSize(metaSize), s.TextColor(d.Danger), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 	})
