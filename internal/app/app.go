@@ -164,15 +164,31 @@ func (a *App) Refresh() {
 }
 
 func (a *App) RefreshOnline() {
+	if a.OnlineLoading {
+		return
+	}
+	a.OnlineLoading = true
+	a.OnlineErr = ""
+	a.invalidate()
 	async(a, a.Backend.Online, func(list []wsl.Online, e error) {
+		a.OnlineLoading = false
 		if e != nil {
 			a.OnlineErr = e.Error()
-			a.Online = nil
 			return
 		}
 		a.OnlineErr = ""
 		a.Online = list
 	})
+}
+
+// onlineInstalled 报告目录条目是否已有同名发行版，界面据此禁用重复安装。
+func (a *App) onlineInstalled(name string) bool {
+	for _, d := range a.Distros {
+		if strings.EqualFold(strings.TrimSpace(d.Name), strings.TrimSpace(name)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *App) Select(name string) {
@@ -365,7 +381,7 @@ func (a *App) DoImport() {
 	stageVerify := a.t("Verifying archive…")
 	verifyFailed := a.t("Archive verification failed: %s")
 	mismatch := a.t("Checksum mismatch: manifest %s / %s, file %s / %s", formatBytesIEC(uint64(max(manifest.Size, 0))), shortHash(manifest.SHA256), "{size}", "{hash}")
-	if _, e := a.Tasks.Submit(a.taskContext(), creationKey(name), "import", a.t("Import tar")+" "+name, func(ctx context.Context, stage func(string)) error {
+	if _, e := a.Tasks.Submit(a.taskContext(), creationKey(name), "import", a.t("Import archive")+" "+name, func(ctx context.Context, stage func(string)) error {
 		stage(stageImport)
 		if hasManifest {
 			stage(stageVerify)
@@ -393,10 +409,10 @@ func (a *App) DoExport() {
 	path := strings.TrimSpace(a.ExportPath)
 	a.BackupMsg, a.BackupErr = "", ""
 	store := a.BackupStore
-	stageExport := a.t("Exporting to tar")
+	stageExport := a.t("Exporting archive")
 	stageHash := a.t("Hashing archive")
 	manifestFailed := a.t("Export finished, but recording its manifest failed")
-	if _, e := a.Tasks.Submit(a.taskContext(), "export:"+d.Name, "export", a.t("Export tar")+" "+d.Name, func(ctx context.Context, stage func(string)) error {
+	if _, e := a.Tasks.Submit(a.taskContext(), "export:"+d.Name, "export", a.t("Export archive")+" "+d.Name, func(ctx context.Context, stage func(string)) error {
 		stage(stageExport)
 		if err := a.Backend.Export(ctx, d, path); err != nil {
 			return err

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -13,7 +14,7 @@ func (a *App) viewBackup() {
 	beginPageSignals(a)
 	d := design()
 	ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
-		pageHeader(a.t("Import & backup"), a.t("Move, preserve or clone an environment with tar archives."), nil)
+		pageHeader(a.t("Import & backup"), a.t("Move, preserve or clone an environment with archive files."), nil)
 		ui.Dynamic(func() { _ = a.revisionSignal().Get(); a.viewBackupBody(d) })
 		ui.Text(a.t("Cancel only stops the UI wait; it does not roll back or stop the WSL job.")).Style(s.FontSize(captionSize), s.TextColor(d.Text3), s.Padding(0, 4))
 		ui.Dynamic(func() { _ = a.revisionSignal().Get(); a.viewBackupHistory() })
@@ -22,15 +23,16 @@ func (a *App) viewBackup() {
 
 func (a *App) viewBackupBody(d designTokens) {
 	a.viewBackupTabs()
+	var nameSig, dirSig, archiveSig *ui.Signal[string]
 	panel().Style(s.Gap(14)).Children(func() {
 		switch a.BackupTab {
 		case 0:
-			sectionHeading(a.t("Import a tar archive"), a.t("Create a new WSL 2 distribution alongside your existing environments."), "")
+			sectionHeading(a.t("Import an archive"), a.t("Create a new WSL 2 distribution alongside your existing environments."), "")
 			ui.Text(a.t("Import creates a new distribution from an archive. Enter a new name.")).Style(s.FontSize(metaSize), s.TextColor(d.Text3))
 			separator()
-			field("import-name", a.t("New distribution name"), a.t("Use an unregistered name, such as Ubuntu-Work."), &a.ImportName)
-			a.pathField("import-dir", "import-directory", a.t("Install directory (absolute, must not exist)"), a.t("For example D:\\WSL\\Ubuntu-Work; the directory must not exist."), &a.ImportDir, "new-directory")
-			a.pathField("import-archive", "import-file", a.t("tar archive path (absolute)"), a.t("Enter a full Windows path, such as D:\\Backups\\ubuntu.tar."), &a.ImportArchive, "open-tar")
+			_, nameSig = fieldModel("import-name", a.t("New distribution name"), a.t("Use an unregistered name, such as Ubuntu-Work."), &a.ImportName)
+			_, dirSig = a.pathFieldModel("import-dir", "import-directory", a.t("Install directory (absolute, must not exist)"), a.t("For example D:\\WSL\\Ubuntu-Work; the directory must not exist."), &a.ImportDir, "new-directory")
+			_, archiveSig = a.pathFieldModel("import-archive", "import-file", a.t("Archive path (absolute)"), a.t("Enter a full Windows path, such as D:\\Backups\\ubuntu.tar or ubuntu.tar.gz."), &a.ImportArchive, "open-tar")
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				actionButton(a.t("Verify archive"), "check", secondary).Disabled(a.ArchiveVerifying || strings.TrimSpace(a.ImportArchive) == "").OnClick(func() {
 					a.VerifyArchive(a.ImportArchive)
@@ -46,9 +48,9 @@ func (a *App) viewBackupBody(d designTokens) {
 				notice(a.ArchiveVerifyMsg, false)
 			}
 		case 1:
-			sectionHeading(a.t("Preserve an environment"), a.t("Export the selected distribution to a new tar file without overwriting archives."), "")
+			sectionHeading(a.t("Preserve an environment"), a.t("Export the selected distribution to a new archive without overwriting archives."), "")
 			a.viewBackupTarget()
-			a.pathField("export-path", "export-file", a.t("tar archive path (absolute)"), a.t("Enter a full Windows path, such as D:\\Backups\\ubuntu.tar."), &a.ExportPath, "save-tar")
+			a.pathField("export-path", "export-file", a.t("Archive path (absolute)"), a.t("Enter a full Windows path ending in .tar, .tar.gz, or .tar.xz; compressed formats require wsl --export --format."), &a.ExportPath, "save-tar")
 		case 2:
 			sectionHeading(a.t("Clone an existing environment"), a.t("Create a copy through a temporary archive, cleaned up after the task."), "")
 			a.viewBackupTarget()
@@ -61,9 +63,12 @@ func (a *App) viewBackupBody(d designTokens) {
 		ui.Row().Style(s.Justify(s.End)).Children(func() {
 			switch a.BackupTab {
 			case 0:
-				actionButton(a.t("Import tar"), "install", primary).OnClick(func() { a.DoImport(); a.invalidate() })
+				ready := func() bool {
+					return strings.TrimSpace(nameSig.Get()) != "" && strings.TrimSpace(dirSig.Get()) != "" && strings.TrimSpace(archiveSig.Get()) != ""
+				}
+				actionButton(a.t("Import archive"), "install", primary).Disabled(func() bool { return !ready() }).OnClick(func() { a.DoImport(); a.invalidate() })
 			case 1:
-				actionButton(a.t("Export tar"), "backup", primary).Disabled(!a.backupTargetAvailable()).OnClick(func() { a.DoExport(); a.invalidate() })
+				actionButton(a.t("Export archive"), "backup", primary).Disabled(!a.backupTargetAvailable()).OnClick(func() { a.DoExport(); a.invalidate() })
 			case 2:
 				actionButton(a.t("Clone"), "distros", primary).Disabled(!a.backupTargetAvailable()).OnClick(func() { a.DoClone(); a.invalidate() })
 			}
@@ -81,8 +86,25 @@ func (a *App) viewBackupHistory() {
 		if a.BackupHistoryErr != "" {
 			notice(a.BackupHistoryErr, true)
 		}
+		total := len(a.BackupHistory)
+		if total > 0 {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(fmt.Sprintf(a.t("%d backups"), total)).Style(s.FontSize(metaSize), s.TextColor(d.Text3), s.Grow(1), s.MinWidth(0))
+				if total > 8 {
+					label := a.t("Show all")
+					if a.BackupHistoryAll {
+						label = a.t("Show recent")
+					}
+					actionButton(label, "refresh", ghost).OnClick(func() { a.BackupHistoryAll = !a.BackupHistoryAll; a.invalidate() })
+				}
+			})
+		}
+		limit := 8
+		if a.BackupHistoryAll {
+			limit = total
+		}
 		shown := 0
-		for i := len(a.BackupHistory) - 1; i >= 0 && shown < 8; i-- {
+		for i := len(a.BackupHistory) - 1; i >= 0 && shown < limit; i-- {
 			e := a.BackupHistory[i]
 			shown++
 			ui.Column().Key("backup-history-"+e.ID).Style(s.Width(s.Fill), s.Gap(4), s.Padding(8, 10), s.Radius(rowRadius), s.Background(tintedSurface(d, d.WellBg, 0.26, 0.36))).Children(func() {
@@ -111,18 +133,26 @@ func (a *App) viewBackupHistory() {
 	})
 }
 
-func (a *App) pathField(fieldKey, pickerKey, label, hint string, value *string, kind string) {
+func (a *App) pathFieldModel(fieldKey, pickerKey, label, hint string, value *string, kind string) (ui.Element, *ui.Signal[string]) {
 	d := design()
+	sig := pageSignal(a, value)
+	var result ui.Element
 	ui.Column().Style(s.Gap(5)).Children(func() {
 		ui.Text(label).Style(s.FontSize(metaSize), s.FontWeight(500), s.TextColor(d.Text2))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.TextInput(pageSignal(a, value)).Key(fieldKey).Label(label).Style(s.Grow(1), s.MinWidth(0), s.Height(controlHeight), s.Padding(0, 10), s.Radius(controlRadius), s.Background(glassFieldBg(d)), s.BorderWidth(1), s.BorderColor(d.Line2), s.FontSize(bodySize))
+			input := ui.TextInput(sig).Key(fieldKey).Label(label).Style(s.Grow(1), s.MinWidth(0), s.Height(controlHeight), s.Padding(0, 10), s.Radius(controlRadius), s.Background(glassFieldBg(d)), s.BorderWidth(1), s.BorderColor(d.Line2), s.FontSize(bodySize))
+			result = input
 			a.pathPicker(pickerKey, value, kind)
 		})
 		if hint != "" {
 			ui.Text(hint).Style(s.FontSize(captionSize), s.TextColor(d.Text3))
 		}
 	})
+	return result, sig
+}
+
+func (a *App) pathField(fieldKey, pickerKey, label, hint string, value *string, kind string) {
+	a.pathFieldModel(fieldKey, pickerKey, label, hint, value, kind)
 }
 
 func (a *App) backupDistro() (wsl.Distro, bool) {

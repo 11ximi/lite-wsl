@@ -116,7 +116,7 @@ func TestBackupChooseIndependentDistroAndStyledTabs(t *testing.T) {
 	if a.BackupTarget == "" {
 		t.Fatal("未记录页面选择的目标")
 	}
-	click(t, tt, "导出 tar")
+	click(t, tt, a.t("Export archive"))
 	waitTask(t, a, tasks.Succeeded)
 	calls := fb.callsOf("export")
 	if len(calls) != 1 || calls[0].target != "Debian" {

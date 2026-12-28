@@ -126,8 +126,9 @@ type App struct {
 	// windowHidden 标记主窗口已隐藏到托盘：隐藏期间暂停 Linux 资源采样，回到前台立即恢复。
 	windowHidden atomic.Bool
 
-	Online    []wsl.Online
-	OnlineErr string
+	Online        []wsl.Online
+	OnlineErr     string
+	OnlineLoading bool
 
 	Resources          map[string]wsl.Resources
 	ResourceNote       string
@@ -143,6 +144,7 @@ type App struct {
 	BackupStore                          *backups.Store
 	BackupHistory                        []backups.Entry
 	BackupHistoryLoaded                  bool
+	BackupHistoryAll                     bool
 	BackupHistoryErr                     string
 	ArchiveVerifyPath, ArchiveVerifyMsg  string
 	ArchiveVerifyErr                     string

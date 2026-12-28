@@ -172,9 +172,19 @@ func (a *App) viewActivity() {
 func (a *App) viewActivityContent() {
 	d := design()
 	list := a.Tasks.Snapshot()
-	pageHeader(a.t("Activity"), a.t("Cancel only stops the UI wait; it does not roll back or stop the WSL job."), func() {
-		actionButton(a.t("Clear finished"), "check", secondary).OnClick(func() { a.Tasks.ClearFinished() })
-	})
+	finished := 0
+	for _, t := range list {
+		if t.State == tasks.Succeeded || t.State == tasks.Failed || t.State == tasks.Canceled {
+			finished++
+		}
+	}
+	var actions func()
+	if finished > 0 {
+		actions = func() {
+			actionButton(a.t("Clear finished"), "check", secondary).OnClick(func() { a.Tasks.ClearFinished() })
+		}
+	}
+	pageHeader(a.t("Activity"), a.t("Cancel only stops the UI wait; it does not roll back or stop the WSL job."), actions)
 	if len(list) == 0 {
 		panel().Children(func() {
 			ui.Column().Style(style.Padding(28, 16), style.Align(style.Center), style.Justify(style.Center), style.Gap(8)).Children(func() {
@@ -218,13 +228,19 @@ func (a *App) viewActivityContent() {
 				if t.Stage != "" {
 					ui.Text(t.Stage).Style(style.FontSize(metaSize), style.TextColor(d.Text3))
 				}
-				if t.BytesDone > 0 {
+				if t.BytesDone > 0 || t.BytesTotal > 0 {
 					text := a.t("Transferred") + fmt.Sprintf(" · %.1f MiB", float64(t.BytesDone)/(1<<20))
 					if t.BytesTotal > 0 {
 						text += fmt.Sprintf(" / %.1f MiB", float64(t.BytesTotal)/(1<<20))
 						arcMeter("task-download-"+t.ID, float32(t.BytesDone)/float32(t.BytesTotal), d.Accent)
 					}
 					ui.Text(text).Style(style.FontSize(metaSize), style.TextColor(d.Text3))
+				} else if t.State == tasks.Running || t.State == tasks.Pending {
+					hint := a.t("WSL does not report byte progress for this task")
+					if !t.Started.IsZero() {
+						hint = a.t("Started at %s · WSL does not report byte progress", t.Started.Format("15:04:05"))
+					}
+					ui.Text(hint).Style(style.FontSize(metaSize), style.TextColor(d.Text3))
 				}
 				if t.Err != "" {
 					notice(t.Err, true)

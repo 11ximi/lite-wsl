@@ -530,7 +530,7 @@ func bindTextInput(input ui.Element, value *string, model *ui.Signal[string]) ui
 	return input.OnChange(func() { *value = model.Peek() })
 }
 
-func field(key, label, hint string, value *string) ui.Element {
+func fieldModel(key, label, hint string, value *string) (ui.Element, *ui.Signal[string]) {
 	var result ui.Element
 	d := design()
 	model := bindStringModel(value)
@@ -543,6 +543,11 @@ func field(key, label, hint string, value *string) ui.Element {
 			ui.Text(hint).Style(s.FontSize(captionSize), s.TextColor(d.Text3))
 		}
 	})
+	return result, model
+}
+
+func field(key, label, hint string, value *string) ui.Element {
+	result, _ := fieldModel(key, label, hint, value)
 	return result
 }
 

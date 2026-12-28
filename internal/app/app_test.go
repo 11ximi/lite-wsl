@@ -26,6 +26,8 @@ type fakeBackend struct {
 	mu         sync.Mutex
 	distros    []wsl.Distro
 	online     []wsl.Online
+	onlineErr  error
+	onlineFn   func(context.Context) ([]wsl.Online, error)
 	calls      []call
 	importErr  error
 	onInstall  func(context.Context) error
@@ -38,7 +40,15 @@ func (f *fakeBackend) List(context.Context) ([]wsl.Distro, error) {
 	defer f.mu.Unlock()
 	return append([]wsl.Distro(nil), f.distros...), nil
 }
-func (f *fakeBackend) Online(context.Context) ([]wsl.Online, error) { return f.online, nil }
+func (f *fakeBackend) Online(ctx context.Context) ([]wsl.Online, error) {
+	if f.onlineFn != nil {
+		return f.onlineFn(ctx)
+	}
+	if f.onlineErr != nil {
+		return nil, f.onlineErr
+	}
+	return f.online, nil
+}
 func (f *fakeBackend) record(op, target, detail string) {
 	f.mu.Lock()
 	f.calls = append(f.calls, call{op, target, detail})
@@ -322,15 +332,14 @@ func TestTaskFailureShownAndImportValidation(t *testing.T) {
 	a, _ := newTestApp(t, fb)
 	tt := ui.NewTester(a.View, 1280, 1100)
 	click(t, tt, "导入 / 导出")
-	click(t, tt, "导入 tar")
-	tt.Frame()
-	if !strings.Contains(a.BackupErr, "请填写") {
-		t.Fatalf("空输入未校验: %q", a.BackupErr)
+	if btn, ok := tt.AccessByRole(ui.RoleButton, a.t("Import archive")); !ok || !btn.Disabled {
+		t.Fatalf("空输入时导入按钮应禁用: %+v ok=%v", btn, ok)
 	}
+	tt.Frame()
 	a.ImportName, a.ImportDir, a.ImportArchive = "New", "/tmp/new", "/tmp/rootfs.tar"
 	a.invalidate()
 	tt.Frame()
-	click(t, tt, "导入 tar")
+	click(t, tt, a.t("Import archive"))
 	waitTask(t, a, tasks.Failed)
 	a.Page = "activity"
 	a.invalidate()
@@ -510,14 +519,14 @@ func TestCancelTaskFromUI(t *testing.T) {
 	a.ImportName, a.ImportDir, a.ImportArchive = "New", "/tmp/new", "/tmp/rootfs.tar"
 	a.invalidate()
 	tt.Frame()
-	click(t, tt, "导入 tar")
+	click(t, tt, a.t("Import archive"))
 	select {
 	case <-bb.started:
 	case <-time.After(2 * time.Second):
 		t.Fatal("任务未启动")
 	}
 	tt.Frame()
-	click(t, tt, "取消任务 导入 tar New")
+	click(t, tt, a.t("Cancel task")+" "+a.t("Import archive")+" New")
 	tt.Frame()
 	if a.Confirm == nil || a.Confirm.Kind != "taskcancel" {
 		t.Fatal("缺少取消确认")
