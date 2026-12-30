@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.11
+
+- 升级基础库 `github.com/11ximi/lite-kit` 至 `v0.6.1`（同步 `THIRD_PARTY_NOTICES.txt`），接入按内容哈希的 Windows Shell 图标缓存自动刷新机制（[lite-kit #6](https://github.com/11ximi/lite-kit/pull/6)、[#48](https://github.com/11ximi/lite-wsl/pull/48)）：安装、覆盖升级及自动更新后自动提取并生成带内容哈希的 `app-icon-<hash>.ico`，同步更新已存在的桌面/开始菜单快捷方式与 `DisplayIcon` 并触发 `SHChangeNotify`，避免 Windows Explorer 缓存旧图标。
+- 已执行 `go vet ./...` 与全量单元测试，详见 [v0.6.11 发行说明](docs/releases/v0.6.11.md)。
+
 ## v0.6.10
 
 - 托盘右键菜单改为共享 `lite-ui/trayui` 的 Arc 风格面板：头部显示应用图标与运行中数量；提供显示窗口、打开默认终端、刷新；发行版平铺列出并显示运行/停止状态，行内直接提供终端、文件资源管理器与启动/停止按钮；末尾为退出。Linux 托盘保持同一快照生成的原生菜单。
