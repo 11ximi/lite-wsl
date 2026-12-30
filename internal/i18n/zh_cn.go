@@ -523,7 +523,7 @@ var zhCN = map[string]string{
 	"true / false; WSL 2 with systemd-capable Store WSL (0.67.6+).": "true / false；仅 WSL 2，需支持 systemd 的新版 Store WSL（0.67.6+）。",
 	"unset":                          "未设置",
 	"Up":                             "上行",
-	"v0.6.10 · settings.json":        "版本 0.6.10 · 设置",
+	"v0.6.11 · settings.json":        "版本 0.6.11 · 设置",
 	"wsl.conf (target distribution)": "wsl.conf（目标发行版）",
 	"↑↓ Select · Enter Run · Esc Close": "↑↓ 选择 · Enter 执行 · Esc 关闭",
 }
