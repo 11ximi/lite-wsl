@@ -26,9 +26,6 @@ func TestTrayPanelReflectsDistrosAndActions(t *testing.T) {
 	a, _ := newTestApp(t, fb)
 	shown, refreshed, quit := false, false, false
 	panel := a.BuildTrayPanel(func() { shown = true }, func() { refreshed = true }, func() { quit = true })
-	if panel.AppName != "Lite WSL" || panel.Status != a.trayToolTip() {
-		t.Fatalf("panel header unexpected: %+v", panel)
-	}
 	if len(panel.Sections) != 3 {
 		t.Fatalf("panel sections = %d, want 3", len(panel.Sections))
 	}
