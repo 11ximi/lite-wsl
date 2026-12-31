@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.12
+
+- 托盘右键菜单升级至共享 `lite-ui v0.9.0` 的紧凑操作菜单（[#50](https://github.com/11ximi/lite-wsl/pull/50)）：移除顶部应用名/状态头部，只保留窗口、默认终端、刷新、发行版快捷动作与退出等操作行；使用共享默认宽度，Linux 原生菜单同步只保留操作项。
+- 已执行 `go vet ./...` 与全量单元测试，详见 [v0.6.12 发行说明](docs/releases/v0.6.12.md)。
+
 ## v0.6.11
 
 - 升级基础库 `github.com/11ximi/lite-kit` 至 `v0.6.1`（同步 `THIRD_PARTY_NOTICES.txt`），接入按内容哈希的 Windows Shell 图标缓存自动刷新机制（[lite-kit #6](https://github.com/11ximi/lite-kit/pull/6)、[#48](https://github.com/11ximi/lite-wsl/pull/48)）：安装、覆盖升级及自动更新后自动提取并生成带内容哈希的 `app-icon-<hash>.ico`，同步更新已存在的桌面/开始菜单快捷方式与 `DisplayIcon` 并触发 `SHChangeNotify`，避免 Windows Explorer 缓存旧图标。
