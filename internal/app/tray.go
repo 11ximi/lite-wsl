@@ -102,9 +102,6 @@ func (a *App) BuildTrayPanel(show, refresh, quit func()) trayui.Panel {
 			if d.State == wsl.Running {
 				state = a.t("Running")
 			}
-			if d.Default {
-				state += " · " + a.t("Default")
-			}
 			buttons := []trayui.RowButton{
 				{Key: "terminal", Icon: "terminal", Label: a.t("Open terminal"), OnClick: func() { a.Launch("terminal", d, "") }},
 				{Key: "explorer", Icon: "folder", Label: a.t("Open File Explorer"), OnClick: func() { a.Launch("explorer", d, "") }},
