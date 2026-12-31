@@ -131,9 +131,6 @@ func (a *App) BuildTrayPanel(show, refresh, quit func()) trayui.Panel {
 	}
 
 	return trayui.Panel{
-		AppName: "Lite WSL",
-		AppIcon: trayIcon,
-		Status:  a.trayToolTip(),
 		Sections: []trayui.Section{
 			{Rows: rows},
 			{Title: a.t("Distributions"), Rows: distros},
@@ -159,7 +156,6 @@ func (a *App) SetupTray(show func(), refresh func(), quit func()) (*mygo.Tray, e
 	}, trayui.Options{
 		Tokens: func(dark bool) tokens.Tokens { return tokensFor(a.currentTheme(), dark) },
 		Font:   a.currentUIFont(),
-		Width:  300,
 	})
 	a.trayPanel = panel
 	tray.SetToolTip(a.trayToolTip())
