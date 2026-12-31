@@ -7,7 +7,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.6.13"
+  !define APP_VERSION "0.6.14"
 !endif
 !ifndef OUTDIR
   !define OUTDIR "D:\LiteWsl"
