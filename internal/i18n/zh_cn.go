@@ -395,6 +395,7 @@ var zhCN = map[string]string{
 	"Set default user": "设置默认用户",
 	"Set the default Linux user when launching a terminal (must already exist).": "设置启动终端时的默认 Linux 用户名（该用户必须已存在）。",
 	"Settings":       "设置",
+	"Settings…":      "设置…",
 	"Settings saved": "设置已保存",
 	"Show all":       "显示全部",
 	"Show recent":    "仅显示最近",

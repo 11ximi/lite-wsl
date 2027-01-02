@@ -64,8 +64,9 @@ func (a *App) trayTerminalDistro() (wsl.Distro, bool) {
 	return wsl.Distro{}, false
 }
 
-// BuildTrayPanel 生成共享 Arc 托盘面板快照：窗口、默认终端、刷新、按发行版列出的快捷动作与退出。
-func (a *App) BuildTrayPanel(show, refresh, quit func()) trayui.Panel {
+// BuildTrayPanel 生成共享 Arc 托盘面板快照，使用 Lite 家族统一骨架：
+// 显示窗口、专属区（默认终端、刷新）、设置… 与退出。发行版快捷操作保留在主窗口。
+func (a *App) BuildTrayPanel(show, openSettings, refresh, quit func()) trayui.Panel {
 	defaultDistro, hasDefault := a.trayTerminalDistro()
 	terminalRow := trayui.Row{
 		Key:   "terminal",
@@ -86,59 +87,26 @@ func (a *App) BuildTrayPanel(show, refresh, quit func()) trayui.Panel {
 	} else {
 		terminalRow.Hint = defaultDistro.Name
 	}
-	rows := []trayui.Row{
-		{Key: "show", Label: a.t("Show window"), OnClick: show},
-		terminalRow,
-		{Key: "refresh", Icon: "refresh", Label: a.t("Refresh"), OnClick: refresh},
-	}
 
-	distros := make([]trayui.Row, 0, len(a.Distros))
-	if len(a.Distros) == 0 {
-		distros = append(distros, trayui.Row{Key: "no-distros", Label: a.t("No distributions"), Disabled: true})
-	} else {
-		for _, distro := range a.Distros {
-			d := distro
-			state := a.t("Stopped")
-			if d.State == wsl.Running {
-				state = a.t("Running")
-			}
-			buttons := []trayui.RowButton{
-				{Key: "terminal", Icon: "terminal", Label: a.t("Open terminal"), OnClick: func() { a.Launch("terminal", d, "") }},
-				{Key: "explorer", Icon: "folder", Label: a.t("Open File Explorer"), OnClick: func() { a.Launch("explorer", d, "") }},
-			}
-			if d.State == wsl.Running {
-				buttons = append(buttons, trayui.RowButton{Key: "stop", Icon: "stop", Label: a.t("Stop distribution…"), Danger: true, OnClick: func() {
-					show()
-					a.AskLifecycle("stop", d)
-					a.invalidate()
-				}})
-			} else if d.State == wsl.Stopped {
-				buttons = append(buttons, trayui.RowButton{Key: "start", Icon: "play", Label: a.t("Start distribution"), OnClick: func() {
-					a.runLifecycle("start", d)
-					a.invalidate()
-				}})
-			}
-			distros = append(distros, trayui.Row{
-				Key:      "distro-" + d.Name,
-				Label:    d.Name,
-				Subtitle: state,
-				Buttons:  buttons,
-			})
-		}
-	}
-
-	return trayui.Panel{
-		Sections: []trayui.Section{
-			{Rows: rows},
-			{Title: a.t("Distributions"), Rows: distros},
-			{Rows: []trayui.Row{{Key: "quit", Icon: "power", Label: a.t("Quit"), OnClick: quit}}},
+	return trayui.FamilyPanel(trayui.FamilyOptions{
+		Labels: trayui.FamilyLabels{
+			Show:     a.t("Show window"),
+			Settings: a.t("Settings…"),
+			Quit:     a.t("Quit"),
 		},
-	}
+		Show:     show,
+		Settings: openSettings,
+		Quit:     quit,
+		Extra: []trayui.Section{{Rows: []trayui.Row{
+			terminalRow,
+			{Key: "refresh", Icon: "refresh", Label: a.t("Refresh"), OnClick: refresh},
+		}}},
+	})
 }
 
 // SetupTray 失败时返回错误，调用方保留窗口内操作路径，不把托盘设为唯一入口。
 // 左键单击托盘图标立即显示并聚焦主窗口；Windows/macOS 右键打开共享 Arc 托盘面板，Linux 使用同一快照生成的原生菜单。
-func (a *App) SetupTray(show func(), refresh func(), quit func()) (*mygo.Tray, error) {
+func (a *App) SetupTray(show, openSettings, refresh, quit func()) (*mygo.Tray, error) {
 	tray, e := mygo.NewTray(mygo.TrayOptions{
 		ID:      "lite-wsl",
 		Icon:    trayIcon,
@@ -149,7 +117,7 @@ func (a *App) SetupTray(show func(), refresh func(), quit func()) (*mygo.Tray, e
 		return nil, e
 	}
 	panel := trayui.New(tray, func() trayui.Panel {
-		return a.BuildTrayPanel(show, refresh, quit)
+		return a.BuildTrayPanel(show, openSettings, refresh, quit)
 	}, trayui.Options{
 		Tokens: func(dark bool) tokens.Tokens { return tokensFor(a.currentTheme(), dark) },
 		Font:   a.currentUIFont(),

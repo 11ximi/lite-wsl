@@ -188,8 +188,15 @@ func main() {
 		a.CopyText = func(text string) { mygo.Clipboard.WriteText(text) }
 		trayRefresh := func() { a.Refresh() }
 		trayQuit := func() { a.RequestQuit() }
+		traySettings := func() {
+			showWindow()
+			a.OpenSettings()
+			if a.Invalidate != nil {
+				a.Invalidate()
+			}
+		}
 		setupTray := func() {
-			tr, err := a.SetupTray(showWindow, trayRefresh, trayQuit)
+			tr, err := a.SetupTray(showWindow, traySettings, trayRefresh, trayQuit)
 			if err == nil {
 				tray = tr
 			}

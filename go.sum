@@ -2,6 +2,8 @@ github.com/11ximi/lite-kit v0.6.1 h1:cpjhh8m7aIt/b9yrgKHfglNjVIVWcdZnxIEKhyPWi1Y
 github.com/11ximi/lite-kit v0.6.1/go.mod h1:Rwlw9m6NQaCscLj64qVuq6/Pkqo+QQzMMst8+iHFj4U=
 github.com/11ximi/lite-ui v0.10.0 h1:WfhoTnFfpCZ1KTVawGXnAgxpu+WDryqE4WFQ/Dw+R/g=
 github.com/11ximi/lite-ui v0.10.0/go.mod h1:9+t3wun9oArirR5N8a4Rg8NHL6zUtO/bofOdsqyy9Cc=
+github.com/11ximi/lite-ui v0.11.1 h1:G6m2wuZdwwKrovu4kaxIckLnJET5PGb4m2AJJ556Iik=
+github.com/11ximi/lite-ui v0.11.1/go.mod h1:9+t3wun9oArirR5N8a4Rg8NHL6zUtO/bofOdsqyy9Cc=
 github.com/cloudflare/circl v1.6.2 h1:hL7VBpHHKzrV5WTfHCaBsgx/HGbBYlgrwvNXEVDYYsQ=
 github.com/cloudflare/circl v1.6.2/go.mod h1:2eXP6Qfat4O/Yhh8BznvKnJ+uzEoTQ6jVKJRn81BiS4=
 github.com/ebitengine/purego v0.11.1 h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6XeQ/0=
