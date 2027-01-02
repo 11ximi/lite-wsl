@@ -198,26 +198,38 @@ func (a *App) viewSettingsTwoPane(isModal bool) {
 }
 
 func (a *App) settingsCategories(d designTokens) {
-	cats := []struct {
+	type cat struct {
 		tab         int
 		icon, label string
-	}{
-		{0, "sliders", a.t("General")}, {2, "palette", a.t("Appearance")},
-		{3, "wrench", a.t("External tools")}, {4, "info", a.t("Diagnostics")},
 	}
-	for _, cat := range cats {
-		active := a.SettingsTab == cat.tab
-		btn := ui.ButtonBase().Key("settings-cat-" + cat.icon).Label(cat.label).AccessSelected(active)
-		bg, fg := s.Transparent, d.Text3
-		if active {
-			bg, fg = d.NavSelected, d.Text
+	group := func(title string, cats []cat) {
+		ui.Text(a.t(title)).Style(
+			s.FontSize(11), s.FontWeight(600), s.TextColor(d.Text3),
+			s.Padding(10, 8, 3, 8), s.SingleLine(true),
+		)
+		for _, c := range cats {
+			cat := c
+			active := a.SettingsTab == cat.tab
+			btn := ui.ButtonBase().Key("settings-cat-" + cat.icon).Label(cat.label).AccessSelected(active)
+			bg, fg := s.Transparent, d.Text3
+			if active {
+				bg, fg = d.NavSelected, d.Text
+			}
+			btn.Style(s.Height(navItemHeight), s.Width(s.Fill), s.Radius(controlRadius), s.Padding(0, 8), s.Gap(7), s.Justify(s.Start), s.Align(s.Center), s.Background(bg), s.TextColor(fg), s.Hover(s.Background(d.HoverSidebar), s.TextColor(d.Text2)))
+			btn.Children(func() {
+				ui.Icon(iconSVG(cat.icon)).Style(s.FontSize(iconSm), s.NoShrink(true), s.TextColor(fg))
+				ui.Text(cat.label).Style(s.FontSize(bodySize), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			}).OnClick(func() { a.SettingsTab = cat.tab; a.SettingsQuery = ""; a.invalidate() })
 		}
-		btn.Style(s.Height(navItemHeight), s.Width(s.Fill), s.Radius(controlRadius), s.Padding(0, 8), s.Gap(7), s.Justify(s.Start), s.Align(s.Center), s.Background(bg), s.TextColor(fg), s.Hover(s.Background(d.HoverSidebar), s.TextColor(d.Text2)))
-		btn.Children(func() {
-			ui.Icon(iconSVG(cat.icon)).Style(s.FontSize(iconSm), s.NoShrink(true), s.TextColor(fg))
-			ui.Text(cat.label).Style(s.FontSize(bodySize), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		}).OnClick(func() { a.SettingsTab = cat.tab; a.SettingsQuery = ""; a.invalidate() })
 	}
+	group("App experience", []cat{
+		{2, "palette", a.t("Appearance")},
+		{3, "wrench", a.t("External tools")},
+		{4, "info", a.t("Diagnostics")},
+	})
+	group("App settings", []cat{
+		{0, "sliders", a.t("General")},
+	})
 }
 
 func (a *App) settingsSections(d designTokens, pathInputWidth float32) {
