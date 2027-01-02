@@ -313,7 +313,7 @@ func main() {
 					changed = a.ApplySnapshot(snap)
 				}
 				if changed {
-					a.SyncTray(tray, showWindow, trayRefresh, trayQuit)
+					a.SyncTray(tray)
 					a.NotifyChanged()
 				}
 			})
