@@ -14,7 +14,7 @@ import (
 	"lite-wsl/internal/setup"
 )
 
-const Version = "0.6.15"
+const Version = "0.6.16"
 
 // CurrentVersion 优先读取 MyGo 生产构建注入的版本号，开发运行回退到 Version 常量。
 func CurrentVersion() string {
