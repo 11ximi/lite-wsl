@@ -374,7 +374,7 @@ func TestSettingsBottomFootersShareBaseline(t *testing.T) {
 	tt := ui.NewTesterWith(a.View, 1220, 800, ui.TesterOptions{Dark: true})
 	tt.SetTitleBar(ui.TitleBar{Height: 36, Right: 138, Bottom: 36})
 	tt.Frame()
-	left, ok := tt.AccessNamed(a.t("v0.6.16 · settings.json"))
+	left, ok := tt.AccessNamed(a.t("v0.6.17 · settings.json"))
 	if !ok {
 		t.Fatal("找不到设置版本页脚")
 	}
