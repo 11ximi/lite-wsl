@@ -47,7 +47,7 @@ func Defaults() Settings {
 		TerminalCommand:    "auto",
 		PollSeconds:        2,
 		AutoCheckUpdates:   true,
-		AutoInstallUpdates: false,
+		AutoInstallUpdates: true,
 		Notifications:      true,
 		WindowMaterial:     DefaultWindowMaterial,
 		MaterialOpacity:    DefaultMaterialOpacity,
