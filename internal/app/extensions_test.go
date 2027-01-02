@@ -24,84 +24,62 @@ func TestTrayPanelReflectsDistrosAndActions(t *testing.T) {
 		{Name: "Debian", State: wsl.Stopped},
 	}}
 	a, _ := newTestApp(t, fb)
-	shown, refreshed, quit := false, false, false
-	panel := a.BuildTrayPanel(func() { shown = true }, func() { refreshed = true }, func() { quit = true })
-	if len(panel.Sections) != 3 {
-		t.Fatalf("panel sections = %d, want 3", len(panel.Sections))
+	shown, refreshed, quit, settingsOpened := false, false, false, false
+	panel := a.BuildTrayPanel(func() { shown = true }, func() { settingsOpened = true }, func() { refreshed = true }, func() { quit = true })
+	if len(panel.Sections) != 4 {
+		t.Fatalf("panel sections = %d, want 4", len(panel.Sections))
 	}
-	actions := panel.Sections[0].Rows
-	if len(actions) != 3 || actions[0].Label != a.t("Show window") || actions[1].Label != a.t("Open default terminal") || actions[2].Label != a.t("Refresh") {
-		t.Fatalf("panel action rows unexpected: %+v", actions)
+	show := panel.Sections[0].Rows
+	if len(show) != 1 || show[0].Label != a.t("Show window") {
+		t.Fatalf("panel show rows unexpected: %+v", show)
 	}
-	actions[0].OnClick()
-	actions[2].OnClick()
+	extra := panel.Sections[1].Rows
+	if len(extra) != 2 || extra[0].Label != a.t("Open default terminal") || extra[1].Label != a.t("Refresh") {
+		t.Fatalf("panel extra rows unexpected: %+v", extra)
+	}
+	if extra[0].Hint != "Ubuntu" {
+		t.Fatalf("terminal hint = %q, want default distro Ubuntu", extra[0].Hint)
+	}
+	show[0].OnClick()
+	extra[1].OnClick()
 	panel.Sections[2].Rows[0].OnClick()
-	if !shown || !refreshed || !quit {
-		t.Fatalf("show=%v refresh=%v quit=%v", shown, refreshed, quit)
+	panel.Sections[3].Rows[0].OnClick()
+	if !shown || !refreshed || !quit || !settingsOpened {
+		t.Fatalf("show=%v refresh=%v quit=%v settings=%v", shown, refreshed, quit, settingsOpened)
 	}
-	// 选中为空时默认发行版用于顶部终端入口。
-	actions[1].OnClick()
+	if row := panel.Sections[2].Rows[0]; row.Label != a.t("Settings…") {
+		t.Fatalf("settings row wrong: %+v", row)
+	}
+	if row := panel.Sections[3].Rows[0]; row.Label != a.t("Quit") {
+		t.Fatalf("quit row wrong: %+v", row)
+	}
+	// 选中为空时默认发行版用于终端入口。
+	extra[0].OnClick()
 	if calls := fb.callsOf("launch:terminal"); len(calls) != 1 || calls[0].target != "Ubuntu" {
 		t.Fatalf("default terminal launch: %+v", calls)
 	}
-	distros := panel.Sections[1].Rows
-	if len(distros) != 2 || distros[0].Label != "Ubuntu" || distros[1].Label != "Debian" {
-		t.Fatalf("distro rows changed: %+v", distros)
+	// 发行版快捷操作不再进入托盘。
+	for _, sec := range panel.Sections {
+		for _, row := range sec.Rows {
+			if row.Key == "distro-Ubuntu" || row.Key == "distro-Debian" {
+				t.Fatalf("distro row should stay out of the tray: %+v", row)
+			}
+		}
 	}
-	if !strings.Contains(distros[0].Subtitle, a.t("Running")) || !strings.Contains(distros[1].Subtitle, a.t("Stopped")) {
-		t.Fatalf("distro states wrong: %+v", distros)
-	}
-	ubuntuOps := buttonLabels(distros[0].Buttons)
-	if !ubuntuOps[a.t("Stop distribution…")] || ubuntuOps[a.t("Start distribution")] {
-		t.Fatalf("running distro actions wrong: %+v", ubuntuOps)
-	}
-	debianOps := buttonLabels(distros[1].Buttons)
-	if !debianOps[a.t("Start distribution")] || debianOps[a.t("Stop distribution…")] {
-		t.Fatalf("stopped distro actions wrong: %+v", debianOps)
-	}
-	findButton(distros[0].Buttons, a.t("Stop distribution…")).OnClick()
-	if a.Confirm == nil || a.Confirm.Kind != "stop" || a.Confirm.Distro.Name != "Ubuntu" {
-		t.Fatalf("stop did not open confirmation: %+v", a.Confirm)
-	}
-	a.Confirm = nil
-	findButton(distros[1].Buttons, a.t("Start distribution")).OnClick()
-	if calls := fb.callsOf("lifecycle:start"); len(calls) != 1 || calls[0].target != "Debian" {
-		t.Fatalf("start action not invoked: %+v", calls)
-	}
-	if !strings.Contains(a.trayToolTip(), "2") {
+	if !strings.Contains(a.trayToolTip(), "1") {
 		t.Fatalf("tooltip missing running count: %q", a.trayToolTip())
 	}
-	// Empty list exposes a disabled terminal entry and a disabled placeholder row.
+	// Empty list exposes a disabled terminal entry without distro placeholder rows.
 	a.Distros = nil
-	panel = a.BuildTrayPanel(func() {}, func() {}, func() {})
-	if !panel.Sections[0].Rows[1].Disabled || panel.Sections[0].Rows[1].Subtitle == "" {
-		t.Fatalf("empty terminal row should be disabled with a hint: %+v", panel.Sections[0].Rows[1])
-	}
-	if rows := panel.Sections[1].Rows; len(rows) != 1 || rows[0].Label != a.t("No distributions") || !rows[0].Disabled {
-		t.Fatalf("empty distro placeholder missing: %+v", rows)
+	panel = a.BuildTrayPanel(func() {}, func() {}, func() {}, func() {})
+	if !panel.Sections[1].Rows[0].Disabled || panel.Sections[1].Rows[0].Subtitle == "" {
+		t.Fatalf("empty terminal row should be disabled with a hint: %+v", panel.Sections[1].Rows[0])
 	}
 	// Linux native fallback mirrors the same snapshot.
 	menu := trayui.Menu(panel)
 	if menu == nil || len(menu.Items()) == 0 {
 		t.Fatal("native fallback menu missing")
 	}
-}
-
-func buttonLabels(buttons []trayui.RowButton) map[string]bool {
-	out := make(map[string]bool, len(buttons))
-	for _, b := range buttons {
-		out[b.Label] = true
-	}
-	return out
-}
-
-func findButton(buttons []trayui.RowButton, label string) trayui.RowButton {
-	for _, b := range buttons {
-		if b.Label == label {
-			return b
-		}
-	}
-	return trayui.RowButton{}
 }
 
 // 测试只用到 Label/Submenu/Click/Disabled，避免额外导入 mygo 类型别名。
