@@ -88,6 +88,8 @@ func newAutoUpdater(a *App, source kitupdater.Provider, runner platform.Runner, 
 		Provider:              source,
 		AutoCheck:             u.automatic,
 		AutoInstall:           u.autoInstall,
+		FirstCheckDelay:       kitupdater.DefaultFirstCheckDelay,
+		CheckInterval:         kitupdater.DefaultCheckInterval,
 		CheckTimeout:          updateCheckTimeout,
 		InstallTimeout:        updateInstallTimeout,
 		ProgressThrottle:      throttle,
@@ -219,6 +221,14 @@ func (u *AutoUpdater) SetAutoInstall(enabled bool) error {
 	u.app.Settings.AutoInstallUpdates = enabled
 	u.ctrl.SetAutoInstall(enabled)
 	return nil
+}
+
+// Start begins the shared periodic auto-check loop (15 s first delay, then
+// every 6 h), matching the other Lite apps.
+func (u *AutoUpdater) Start(ctx context.Context) {
+	if u != nil && u.ctrl != nil {
+		u.ctrl.Start(ctx)
+	}
 }
 
 func (u *AutoUpdater) Check() { u.check(false) }
