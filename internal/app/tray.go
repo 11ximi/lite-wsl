@@ -134,7 +134,7 @@ func (a *App) SetupTray(show, openSettings, refresh, quit func()) (*mygo.Tray, e
 }
 
 // SyncTray 在列表变化后刷新托盘提示与 Linux 原生菜单，使运行中/停止状态保持最新。
-func (a *App) SyncTray(tray *mygo.Tray, show func(), refresh func(), quit func()) {
+func (a *App) SyncTray(tray *mygo.Tray) {
 	if tray == nil {
 		return
 	}
