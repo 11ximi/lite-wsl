@@ -37,7 +37,7 @@
 | 磁盘扩容 | 模拟验证 | 详情 → 管理 | `manage.go`、`manage_test.go` | 需能力支持；必须无运行中发行版；不自动 shutdown；整数单位 |
 | WSL 1/2 转换 | 模拟验证 | 详情 → 管理 | `manage.go`、`manage_test.go` | 能力探测；必须停止；执行后列表核对版本 |
 | 默认用户 | 模拟验证 | 详情 → 管理 / wsl.conf | `manage.go`、`fields.go` | 优先 `--set-default-user`（能力支持）；否则明确提示用 wsl.conf |
-| 托盘快捷操作与系统通知 | 模拟验证（真实桌面集成未验收） | 托盘菜单；设置 → 常规 | `tray.go`、`main.go`、`notifications.go`、`extensions_test.go` | 动态列出各发行版终端/Explorer/启动/停止子菜单（停止需确认）、默认终端、刷新、退出与运行数 Tooltip；任务完成/失败与新版本系统通知（版本去重，可关闭，默认开启）；真实 Windows 托盘交互与通知权限/点击未人工验收 |
+| 托盘快捷操作与系统通知 | 模拟验证（真实桌面集成未验收） | 托盘菜单；设置 → 常规 | `tray.go`、`main.go`、`notifications.go`、`extensions_test.go` | 统一家族骨架：显示窗口、打开默认终端（默认发行版提示）、刷新、设置…、退出与运行数 Tooltip；发行版终端/目录/启停操作在主窗口完成；任务完成/失败与新版本系统通知（版本去重，可关闭，默认开启）；真实 Windows 托盘交互与通知权限/点击未人工验收 |
 | 健康检查与诊断中心 | 模拟验证 | 设置 → 诊断 | `diagnostics.go`、`extensions_test.go` | 只读汇总版本、发行版统计、配置校验、更新、失败任务、VHDX/磁盘；复制报告到剪贴板；不写配置、不启动/停止发行版 |
 | `.wslconfig` 场景模板与差异预览 | 模拟验证 | 设置 → WSL 全局配置 | `wslconfig_templates.go`、`extensions_test.go` | 4 个场景模板仅修改共享草稿并先展示字段级差异；保留注释/未知键/BOM/换行，保存仍走备份、原子替换与冲突检测；未真实写入用户 `.wslconfig` |
 | 备份清单、历史与归档校验 | 模拟验证 | 导入/导出/克隆页 → 导出历史/导入校验 | `internal/backups/store.go`、`backup_history.go`、`view_backup.go`、`extensions_test.go` | 导出后记录真实大小与 SHA-256 到 `backups.json`（上限 200）；历史页与导入页校验匹配/篡改；不删除归档；真实 tar 导出与校验未在 Windows 执行 |

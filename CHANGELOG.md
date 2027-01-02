@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.15
+
+- 托盘面板接入 `lite-ui v0.11.1` 的统一 Lite 家族骨架（`trayui.FamilyPanel`）：显示窗口 → 打开默认终端 / 刷新 → 设置… → 退出，并补齐托盘「设置…」入口（[#57](https://github.com/11ximi/lite-wsl/pull/57)）。
+- 移除托盘中的发行版快捷行与行内按钮，发行版终端、目录与启停操作保留在主窗口；无图标行保留图标列对齐，终端行的默认发行版提示位于行按钮内，悬停与点击覆盖整行。
+- 已执行 `go vet ./...`、`go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 vet .` 与单元测试（CI 运行全量测试），详见 [v0.6.15 发行说明](docs/releases/v0.6.15.md)。
+
 ## v0.6.14
 
 - 托盘面板的发行版行移除「默认」标记，只保留运行/停止状态（[#54](https://github.com/11ximi/lite-wsl/pull/54)）。
