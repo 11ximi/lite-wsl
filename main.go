@@ -425,7 +425,7 @@ func main() {
 		}
 		poller.Start(appContext)
 		if updater != nil {
-			updater.CheckAuto()
+			updater.Start(appContext)
 		}
 
 	})
