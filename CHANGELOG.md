@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.16
+
+- 设置侧栏按 Lite 家族结构分组：使用体验（外观、外部工具、诊断）与应用设置（常规），默认分类入口与其它 Lite 应用保持一致。
+- 已执行 `go vet ./...` 与全量单元测试，详见 [v0.6.16 发行说明](docs/releases/v0.6.16.md)。
+
 ## v0.6.15
 
 - 托盘面板接入 `lite-ui v0.11.1` 的统一 Lite 家族骨架（`trayui.FamilyPanel`）：显示窗口 → 打开默认终端 / 刷新 → 设置… → 退出，并补齐托盘「设置…」入口（[#57](https://github.com/11ximi/lite-wsl/pull/57)）。
