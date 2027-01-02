@@ -219,6 +219,8 @@ var zhCN = map[string]string{
 	"For example D:\\WSL\\Ubuntu-Work; the directory must not exist.":                      "例如 D:\\WSL\\Ubuntu-Work；目录必须尚不存在。",
 	"Forwards traffic through a virtio proxy; useful in restricted or corporate networks.": "Virtio 代理：经由虚拟通道转发网络，适合部分受限或企业代理环境。",
 	"GUI applications (WSLg)":                                                              "GUI 应用支持（WSLg）",
+	"App experience":                                                                       "使用体验",
+	"App settings":                                                                         "应用设置",
 	"General":                                                                              "常规",
 	"Global (.wslconfig)":                                                                  "全局配置 (.wslconfig)",
 	"Global VM settings; saving creates a backup.":                                         "全局资源与虚拟机设置，保存前自动备份。",
