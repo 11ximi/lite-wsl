@@ -51,16 +51,16 @@ func TestAutoCheckDefaultsOnAndPersistsExplicitOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := s.Load()
-	if err != nil || !v.AutoCheckUpdates || v.AutoInstallUpdates {
-		t.Fatalf("legacy settings should keep automatic checks on and auto install off: %+v %v", v, err)
+	if err != nil || !v.AutoCheckUpdates || !v.AutoInstallUpdates {
+		t.Fatalf("legacy settings should default automatic checks and install on: %+v %v", v, err)
 	}
 	v.AutoCheckUpdates = false
-	v.AutoInstallUpdates = true
+	v.AutoInstallUpdates = false
 	if err := s.Save(v); err != nil {
 		t.Fatal(err)
 	}
 	v, err = s.Load()
-	if err != nil || v.AutoCheckUpdates || !v.AutoInstallUpdates {
+	if err != nil || v.AutoCheckUpdates || v.AutoInstallUpdates {
 		t.Fatalf("automatic install preference did not round-trip: %+v %v", v, err)
 	}
 }

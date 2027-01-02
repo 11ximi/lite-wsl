@@ -185,7 +185,7 @@ func TestUpdateSettingsTogglePersistsImmediatelyAndActions(t *testing.T) {
 	if updates.installed != 1 || updates.installAutomatic {
 		t.Fatal("manual install request was wrong")
 	}
-	if settings.Defaults().AutoCheckUpdates != true || settings.Defaults().AutoInstallUpdates {
+	if settings.Defaults().AutoCheckUpdates != true || !settings.Defaults().AutoInstallUpdates {
 		t.Fatal("update defaults changed")
 	}
 }

@@ -107,6 +107,7 @@ func TestUpdateInstallRepairsExistingInstallation(t *testing.T) {
 func TestAutoUpdaterOfficialCheckInstallAndRelaunch(t *testing.T) {
 	fb := &fakeBackend{distros: []wsl.Distro{{Name: "Ubuntu", State: wsl.Running}}}
 	a, _ := newTestApp(t, fb)
+	a.Settings.AutoInstallUpdates = false
 	src := &fakeUpdateSource{enabled: true}
 	src.candidate = src.installCandidate("0.4.0")
 	runner := &installRunner{}
@@ -148,6 +149,7 @@ func TestAutoUpdaterOfficialCheckInstallAndRelaunch(t *testing.T) {
 func TestAutoUpdaterRejectsUnsignedOrBrokenInstallAndSurfacesErrors(t *testing.T) {
 	fb := &fakeBackend{distros: []wsl.Distro{{Name: "Ubuntu", State: wsl.Running}}}
 	a, _ := newTestApp(t, fb)
+	a.Settings.AutoInstallUpdates = false
 	src := &fakeUpdateSource{enabled: true}
 	src.candidate = src.installCandidate("0.4.0")
 	u := newAutoUpdater(a, src, &installRunner{}, "0.3.12", "amd64")
@@ -296,6 +298,7 @@ func TestAutoUpdaterAutomaticInstallWaitsForTasksBeforeRelaunch(t *testing.T) {
 func TestAutoUpdaterEnablingAutomaticInstallOnFoundUpdateStartsChain(t *testing.T) {
 	fb := &fakeBackend{distros: []wsl.Distro{{Name: "Ubuntu", State: wsl.Running}}}
 	a, _ := newTestApp(t, fb)
+	a.Settings.AutoInstallUpdates = false
 	src := &fakeUpdateSource{enabled: true}
 	src.candidate = src.installCandidate("0.4.0")
 	u := newAutoUpdater(a, src, &installRunner{}, "0.3.12", "amd64")
@@ -317,6 +320,7 @@ func TestAutoUpdaterEnablingAutomaticInstallOnFoundUpdateStartsChain(t *testing.
 func TestAutoUpdaterManualInstallRefusesRunningTasks(t *testing.T) {
 	fb := &fakeBackend{distros: []wsl.Distro{{Name: "Ubuntu", State: wsl.Running}}}
 	a, _ := newTestApp(t, fb)
+	a.Settings.AutoInstallUpdates = false
 	src := &fakeUpdateSource{enabled: true}
 	src.candidate = src.installCandidate("0.4.0")
 	u := newAutoUpdater(a, src, &installRunner{}, "0.3.12", "amd64")
